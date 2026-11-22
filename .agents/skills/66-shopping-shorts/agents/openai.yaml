@@ -1,0 +1,4 @@
+interface:
+  display_name: "66 쇼핑쇼츠"
+  short_description: "목소리와 디자인을 정하고 대본 확인 후 쇼핑 쇼츠 만들기"
+  default_prompt: "$66-shopping-shorts"

@@ -1,0 +1,10 @@
+/작업세션/
+/.venv/
+/fonts/
+**/.sns-connection.json*
+**/sns-posts.json
+**/preview-url.txt
+**/.env
+**/.env.*
+**/__pycache__/
+*.py[cod]

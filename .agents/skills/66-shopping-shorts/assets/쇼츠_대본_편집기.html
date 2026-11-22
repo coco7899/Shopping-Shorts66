@@ -1,0 +1,750 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LALA쇼핑쇼츠제작</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: #f5f7fa;
+      color: #172d49;
+      font: 16px/1.55 "Malgun Gothic", "Segoe UI", sans-serif;
+    }
+    main {
+      --panel-inset: clamp(18px, 3vw, 28px);
+      --panel-border-width: 2px;
+      display: grid;
+      gap: 18px;
+      width: min(1040px, calc(100% - 40px));
+      margin: 36px auto;
+    }
+    .panel {
+      min-width: 0;
+      padding: var(--panel-inset);
+      background: #fff;
+      border: var(--panel-border-width) solid #17365d;
+      border-radius: 20px;
+    }
+    .page-title {
+      margin: 0 calc(var(--panel-inset) + var(--panel-border-width));
+      font-size: clamp(28px, 5vw, 42px);
+      line-height: 1.2;
+      letter-spacing: -.035em;
+    }
+    .panel-title h2 {
+      margin: 0;
+      font-size: clamp(25px, 4vw, 34px);
+      line-height: 1.25;
+      letter-spacing: -.035em;
+      word-break: keep-all;
+      overflow-wrap: anywhere;
+    }
+    .intro { margin: 10px 0 30px; color: #475a70; font-size: 14px; }
+
+    .workflow .panel-title { margin-bottom: 14px; }
+    .workflow-source { display: grid; gap: 8px; margin-bottom: 14px; }
+    .workflow-source h3 { margin: 0; font-size: 16px; }
+    .workflow-source h3 mark { margin-inline-start: 4px; border: 1px solid #a4b4c8; }
+    .workflow-source-actions {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      width: min(100%, 360px);
+      gap: 8px;
+    }
+    .workflow-source-actions button {
+      min-height: 48px;
+      padding-inline: 10px;
+      font-size: 15px;
+      color: #102b4e;
+      background: #ef7c24;
+      border-color: #ba6422;
+    }
+    .workflow-source-actions button[aria-pressed="false"]:not(:disabled):hover { border-color: #8c4314; }
+    .workflow-source-actions button[aria-pressed="true"] {
+      background: #cce8ff;
+      border-color: #17365d;
+      box-shadow: inset 0 0 0 1px #17365d;
+    }
+    .workflow .workflow-source .detail { margin: 0; }
+    .workflow ol { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(122px, 100%), 1fr)); gap: 8px; list-style: none; margin: 0; padding: 0; }
+    .workflow li { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; padding: 8px 10px; background: #17365d; color: #fff; border: 1px solid #17365d; border-radius: 8px; font-size: 13px; }
+    .workflow mark { padding: 2px 8px; border-radius: 10px; background: #fff; color: #17365d; font-size: 12px; font-weight: 700; }
+    .workflow mark[data-state="active"] { background: #ff9d42; color: #172d49; }
+    .workflow .detail { margin: 10px 0 0; font-size: 14px; color: #475a70; }
+    .settings { display: grid; grid-template-columns: 1fr 1.15fr 1.2fr; gap: 14px; }
+    label, th { font-size: 14px; font-weight: 700; }
+    .settings label { display: grid; gap: 7px; min-width: 0; }
+    input, textarea, select, button { font: inherit; }
+    input, textarea, select {
+      width: 100%;
+      min-width: 0;
+      min-height: 44px;
+      padding: 10px 12px;
+      color: #172d49;
+      background: #fff;
+      border: 1px solid #a4b4c8;
+      border-radius: 8px;
+    }
+    :focus-visible { outline: 2px solid #32669a; outline-offset: 3px; }
+    [hidden] { display: none !important; }
+    .hook {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 22px;
+    }
+    .hook select { width: auto; }
+    .hook-preview {
+      margin: 12px 0 24px;
+      padding: 4px 0 4px 13px;
+      color: #475a70;
+      border-inline-start: 2px solid #9dbce3;
+      overflow-wrap: anywhere;
+    }
+    table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+    th, td { text-align: left; vertical-align: top; }
+    th { padding: 0 6px 10px; color: #273e59; border-bottom: 1px solid #b7c5d5; }
+    th:first-child { width: 110px; }
+    th:last-child { width: 34%; }
+    td { padding: 10px 6px; border-bottom: 1px solid #d9e1eb; }
+    textarea { display: block; min-height: 82px; resize: vertical; overflow-wrap: anywhere; }
+    textarea.narration { background: #e6f4ff; color: #172d49; border-color: #9fbfd8; }
+    button, .action-link {
+      min-height: 44px;
+      padding: 8px 14px;
+      border: 1px solid #a4b4c8;
+      border-radius: 8px;
+      background: #fff;
+      color: #172d49;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    button:hover { border-color: #527496; }
+    button:disabled { opacity: .55; cursor: default; }
+    .action-link { display: inline-flex; align-items: center; text-decoration: none; }
+    .primary { background: #17365d; border-color: #17365d; color: #fff; }
+    .primary:hover { text-decoration: underline; }
+    .panel-title {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 10px;
+      min-height: 44px;
+    }
+    .panel-title > button { width: 84px; padding-inline: 8px; white-space: nowrap; }
+    .sns-grid { display: grid; grid-template-columns: minmax(140px, 190px) minmax(0, 1fr); gap: 18px; margin-top: 15px; }
+    .sns-grid video { display: block; width: 100%; aspect-ratio: 9 / 16; background: #111827; border-radius: 8px; }
+    .sns-details { min-width: 0; }
+    .sns-details p { margin: 0 0 9px; overflow-wrap: anywhere; }
+    .sns-details textarea { min-height: 150px; margin-top: 5px; }
+    .sns-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 10px; }
+    .sns-note { font-size: 14px; color: #475a70; }
+    .sns-note[data-warn="true"] { color: #864208; }
+    .sns-settings { margin-block: 14px; }
+    .sns-settings summary { cursor: pointer; font-weight: 700; }
+    .sns-options { display: grid; gap: 8px; margin-block: 10px; }
+    .sns-options label { display: block; }
+    .sns-options input[type="checkbox"] { width: auto; min-height: auto; margin-inline-end: 6px; }
+    .sns-options .sns-check {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      align-items: start;
+      gap: 8px;
+      padding: 10px 12px;
+      background: #e6f4ff;
+      border: 1px solid #9fbfd8;
+      border-radius: 8px;
+      color: #172d49;
+      cursor: pointer;
+    }
+    .sns-check input[type="checkbox"] { margin: 4px 0 0; accent-color: #32669a; }
+    .sns-options fieldset { min-width: 0; border: 1px solid #a4b4c8; border-radius: 8px; }
+    .sns-options fieldset .sns-check { margin-block: 6px; }
+    .sns-options select, .sns-options input[type="password"] { display: block; margin-top: 5px; }
+    #sns-privacy, #sns-commercial { background-color: #fff0df; }
+    .sns-history { padding-inline-start: 22px; overflow-wrap: anywhere; }
+    @media (max-width: 680px) {
+      .sns-grid { grid-template-columns: minmax(0, 1fr); }
+      .sns-grid video { max-width: 190px; }
+    }
+    .mini-layout { display: grid; grid-template-columns: minmax(180px, 260px) minmax(0, 1fr); gap: 24px; margin-top: 16px; }
+    .mini-preview {
+      position: sticky;
+      top: 12px;
+      z-index: 7;
+      align-self: start;
+      width: min(100%, max(112px, calc((100dvh - 195px) * .5625)));
+      min-width: 0;
+      margin-inline: auto;
+    }
+    .mini canvas { display: block; width: 100%; aspect-ratio: 9 / 16; background: #111827; border-radius: 10px; }
+    #mini-canvas { touch-action: pinch-zoom; }
+    .mini-workspace { min-width: 0; }
+    .mini-block { padding: 14px 0; border-top: 1px solid #dce5ef; }
+    .mini-block h3 { margin-top: 0; }
+    .mini-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+    .mini-align, .mini-text-actions { display: flex; gap: 6px; }
+    .mini-preview .mini-object-controls, .mini-preview .mini-output { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
+    .mini-object-controls select { flex: 1; min-width: 0; }
+    .mini-output { flex-wrap: wrap; }
+    .mini-output button { flex: 1; }
+    .mini-output output { flex-basis: 100%; color: #475e75; font-size: 12px; overflow-wrap: anywhere; }
+    .mini-output output:empty { display: none; }
+    .mini .mini-icon-button { display: inline-grid; place-items: center; min-width: 42px; min-height: 42px; padding: 6px; }
+    .mini-icon-button svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+    .mini-icon-button:focus-visible { outline: 2px solid #32669a; outline-offset: 2px; }
+    .mini-icon-button[aria-pressed="true"] { background: #e0eeff; border-color: #527496; }
+    #mini-link-tracks[aria-pressed="true"] .mini-link-off, #mini-link-tracks[aria-pressed="false"] .mini-link-on { display: none; }
+    .mini-align { padding: 4px; border-radius: 8px; background: #f3f6fa; }
+    .mini-align button { flex: 1; }
+    .mini-action-group { display: flex; gap: 4px; }
+    .mini-toolbar { gap: 8px 12px; }
+    .mini h3 { margin: 14px 0 6px; font-size: 15px; }
+    .mini-time { font-variant-numeric: tabular-nums; }
+    .mini-lanes { position: relative; min-width: 0; margin: 8px 0 16px; display: grid; gap: 5px; }
+    .mini-track-row { display: grid; grid-template-columns: 51px minmax(0, 1fr); align-items: center; gap: 5px; }
+    .mini-ruler { position: relative; height: 31px; cursor: ew-resize; touch-action: none; user-select: none; border-bottom: 1px solid #c9d6e5; }
+    .mini-tick { position: absolute; bottom: 0; height: 6px; border-left: 1px solid #9eb1c7; color: #475e75; pointer-events: none; }
+    .mini-tick span { position: absolute; bottom: 7px; left: 3px; font-size: 11px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .mini-head-layer { position: absolute; inset: 0 0 0 56px; z-index: 6; pointer-events: none; }
+    .mini-playhead { position: absolute; top: 14px; bottom: 0; width: 16px; transform: translateX(-50%); cursor: ew-resize; touch-action: none; pointer-events: none; }
+    .mini-playhead::before { content: ""; position: absolute; inset: 0 auto 0 7px; width: 2px; background: #e76b18; pointer-events: auto; }
+    .mini-playhead::after { content: ""; position: absolute; top: -6px; left: 2px; width: 12px; height: 14px; background: #c9510d; clip-path: polygon(0 0,100% 0,100% 65%,50% 100%,0 65%); pointer-events: auto; }
+    .mini-playhead:focus-visible { outline-offset: 0; outline-style: dashed; }
+    .mini-track-name { font-size: 12px; font-weight: 700; color: #475e75; }
+    .mini-lane { background: repeating-linear-gradient(to right,#edf3f9 0,#edf3f9 calc(10% - 1px),#dae4ef calc(10% - 1px),#dae4ef 10%); border-radius: 6px; height: 39px; position: relative; overflow: hidden; }
+    .mini-clip { position: absolute; top: 3px; height: 33px; min-width: 1px; touch-action: none; user-select: none; }
+    .mini-clip button { position: relative; display: block; width: 100%; min-width: 0; min-height: 0; height: 100%; padding: 2px 8px; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: #e0eeff; border-radius: 5px; cursor: grab; }
+    .mini-lane[data-track="audio"] .mini-clip button { background: #d3f0e7; }
+    .mini-lane[data-track="caption"] .mini-clip button { background: #fff1cf; }
+    .mini-lane[data-track="sticker"] .mini-clip button { background: #ede5ff; }
+    .mini-lane[data-track="caption"] .mini-clip button[aria-pressed="true"] { background: #755017; border-color: #755017; color: #fff; }
+    .mini-clip button[aria-pressed="true"] { background: #17365d; border-color: #17365d; color: #fff; }
+    .mini-lane[data-track="audio"] .mini-clip button[aria-pressed="true"] { background: #176454; border-color: #176454; color: #fff; }
+    .mini-lane[data-track="sticker"] .mini-clip button[aria-pressed="true"] { background: #5c3a8c; border-color: #5c3a8c; color: #fff; }
+    .mini-grip { position: absolute; z-index: 1; top: 1px; bottom: 1px; width: min(28%, 9px); cursor: ew-resize; }
+    .mini-grip::after { content: ""; position: absolute; inset: 8px 2px; border-inline-start: 1px solid currentColor; opacity: .68; }
+    .mini-grip[data-side="in"] { left: 1px; }
+    .mini-grip[data-side="out"] { right: 1px; }
+    .mini-clip:has([aria-pressed="true"]) .mini-grip { color: #fff; }
+    .mini-clip[data-dragging] { z-index: 4; opacity: .78; }
+    .mini-drop { position: absolute; top: 0; bottom: 0; width: 3px; background: #ec771d; z-index: 5; pointer-events: none; }
+    .mini .mini-wave { position: absolute; inset: 0; width: 100%; height: 100%; aspect-ratio: auto; border-radius: 0; background: transparent; pointer-events: none; }
+    .mini-clip-label { position: relative; pointer-events: none; }
+    .mini-lane[data-track="audio"] .mini-clip-label { background: inherit; padding: 0 3px; }
+    .mini-form { display: grid; gap: 8px; grid-template-columns: repeat(3, minmax(0,1fr)); }
+    .mini-form label { display: grid; gap: 3px; align-content: start; }
+    .mini-form .wide { grid-column: 1 / -1; }
+    .mini a { color: #17365d; font-weight: 700; }
+    .mini-color-value, .mini-used-colors { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .mini .mini-color-value input { width: 36px; height: 32px; padding: 2px; cursor: pointer; }
+    .mini-color-value output { font-variant-numeric: tabular-nums; font-size: 12px; }
+    .mini-sticker-options { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 8px 0; }
+    .mini-sticker-options svg { width: 15px; height: 15px; fill: currentColor; vertical-align: -.1em; margin-right: 5px; }
+    .mini-sticker-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
+    .mini-layer-actions { display: flex; flex-wrap: wrap; gap: 5px; margin-inline-start: auto; }
+    .mini-sticker-controls { max-width: 450px; }
+    .mini-used-colors { margin-top: 6px; }
+    .mini-used-colors button { width: 28px; min-height: 28px; padding: 0; border: 1px solid #8295aa; border-radius: 5px; }
+    .mini-used-colors button[aria-pressed="true"] { outline: 2px solid #17365d; outline-offset: 1px; }
+    .mini-used-colors button:focus-visible { outline: 2px dashed #17365d; outline-offset: 2px; }
+    .mini-keys { margin: 8px 0 12px; font-size: 13px; color: #475e75; }
+    .mini-keys kbd { padding: 1px 4px; border: 1px solid #c9d6e5; border-radius: 4px; background: #f5f8fb; font: inherit; }
+    .mini-caption-inline { margin: 0 0 12px; padding: 10px; border: 1px solid #e8d4a8; border-radius: 8px; background: #fff9ed; }
+    .mini-caption-inline textarea { min-height: 52px; }
+    @media (max-width:760px) {
+      .mini-layout:not([hidden]) { display: block; }
+      .mini-preview {
+        top: 0;
+        display: grid;
+        grid-template-columns: auto auto;
+        align-items: center;
+        justify-content: center;
+        gap: 12px;
+        width: 100%;
+        padding-block: 8px;
+        background: #fff;
+        border-bottom: 1px solid #dce5ef;
+      }
+      #mini-canvas { width: min(30vw, 13dvh); }
+      .mini-preview .mini-controls { margin: 0; }
+      .mini-align, .mini-preview .mini-object-controls, .mini-preview .mini-output { grid-column: 1 / -1; }
+      .mini-preview .mini-object-controls, .mini-preview .mini-output { margin-top: 0; }
+      .mini-workspace { margin-top: 12px; }
+      .mini-form { grid-template-columns: repeat(2, minmax(0,1fr)); }
+    }
+    .actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin-top: 20px; }
+    .status { color: #475a70; font-size: 14px; }
+    .mobile-label { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+    @media (max-width: 760px) {
+      main { --panel-inset: 18px; width: calc(100% - 24px); margin: 12px auto; gap: 12px; }
+      .panel { border-radius: 14px; }
+      .panel-title h2 { font-size: clamp(19px, 5vw, 25px); }
+      .intro { margin-bottom: 22px; }
+      .settings { grid-template-columns: 1fr; gap: 12px; }
+      .hook { margin-top: 20px; }
+      .hook label { flex-basis: 100%; }
+      .hook-preview { margin-bottom: 12px; }
+      table, tbody, tr, td { display: block; }
+      thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+      tr { display: grid; gap: 11px; padding: 16px 0; border-bottom: 1px solid #d9e1eb; }
+      td { border: 0; padding: 0; }
+      td:first-child { display: flex; align-items: center; gap: 10px; }
+      td:first-child input { width: min(100%, 112px); }
+      .mobile-label { display: block; position: static; clip-path: none; width: auto; height: auto; overflow: visible; margin-bottom: 5px; }
+      td:first-child .mobile-label { flex: none; margin: 0; }
+      textarea { min-height: 72px; }
+    }
+    @media (max-width: 380px) {
+      .workflow-source-actions { grid-template-columns: minmax(0, 1fr); }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <h1 class="page-title">LALA쇼핑쇼츠제작</h1>
+  <section class="panel workflow" aria-labelledby="workflow-title">
+    <div class="panel-title">
+      <h2 id="workflow-title">단계별 진행현황</h2>
+    </div>
+    <div class="workflow-source">
+      <h3 id="source-title">1. 제작 방식 선택 <mark id="stage-source" data-state="active">진행 중</mark></h3>
+      <div class="workflow-source-actions" role="group" aria-labelledby="source-title">
+        <button type="button" data-source="rednote" aria-pressed="false">샤오홍슈로 진행</button>
+        <button type="button" data-source="celebrity" aria-pressed="false">셀럽제품으로 진행</button>
+      </div>
+      <p id="source-feedback" class="detail" role="status" hidden></p>
+    </div>
+    <ol start="2" aria-live="polite">
+      <li>2. 샤오홍슈 로그인 <mark id="stage-login" data-state="waiting">대기</mark></li>
+      <li>3. 상품 영상 찾기 <mark id="stage-search" data-state="waiting">대기</mark></li>
+      <li>4. 목소리선택 <mark id="stage-design" data-state="waiting">대기</mark></li>
+      <li>5. 영상·상품 확인 <mark id="stage-materials" data-state="waiting">대기</mark></li>
+      <li>6. 대본 검수 <mark id="stage-draft" data-state="waiting">대기</mark></li>
+      <li>7. 영상 제작·검수 <mark id="stage-production" data-state="waiting">대기</mark></li>
+      <li>8. 영상편집 <mark id="stage-mini" data-state="waiting">대기</mark></li>
+    </ol>
+    <p id="workflow-detail" class="detail" role="status">제작에 사용할 영상 종류를 선택해 주세요.</p>
+    <p id="rednote-link" class="detail" hidden><a class="action-link" href="https://www.xiaohongshu.com/explore" target="_blank" rel="noopener noreferrer">샤오홍슈 열기</a></p>
+  </section>
+  <section class="panel editor" aria-labelledby="editor-title">
+    <div class="panel-title">
+      <h2 id="editor-title">쇼츠 대본 편집기</h2>
+      <button type="button" id="toggle-script" aria-expanded="true" aria-controls="script-body">접기</button>
+    </div>
+    <div id="script-body">
+    <p id="empty-draft" class="intro">상품 영상과 링크를 확인하면 여기에 대본이 표시돼요.</p>
+    <p id="intro" class="intro" hidden></p>
+    <p id="intro-note" hidden></p>
+    <form id="script-form" hidden>
+      <div class="settings">
+        <label>상단 배너 <input id="banner"></label>
+        <label>메인 타이틀 <input id="title"></label>
+        <label>상단 CTA <input id="cta" placeholder="상품 정보 프로필링크 확인"></label>
+      </div>
+      <div class="hook" id="hook-controls">
+        <label for="hook">후킹 스타일</label>
+        <select id="hook"></select>
+        <button id="apply-hook" type="button">첫 구간에 적용</button>
+      </div>
+      <div id="hook-preview" class="hook-preview" aria-live="polite"></div>
+      <table>
+        <thead><tr><th scope="col">구간</th><th scope="col" id="script-column">내레이션</th><th scope="col">사용할 장면</th></tr></thead>
+        <tbody id="scenes"></tbody>
+      </table>
+      <div class="actions">
+        <button type="button" id="produce" class="primary" disabled>위 대본으로 진행</button>
+        <span id="status" class="status" role="status"></span>
+      </div>
+    </form>
+    </div>
+  </section>
+  <section class="panel mini" id="mini-panel" aria-labelledby="mini-title">
+    <div class="panel-title">
+      <h2 id="mini-title">영상편집</h2>
+      <button type="button" id="mini-toggle" aria-expanded="false" aria-controls="mini-body">펼치기</button>
+    </div>
+    <div id="mini-body" hidden>
+    <a id="mini-original" target="_blank" rel="noopener" hidden>기존 완성 영상</a>
+    <p id="mini-waiting" class="intro">7번 영상 제작·검수가 완료되면 여기서 편집할 수 있어요.</p>
+    <p id="mini-loading" class="intro" hidden>편집 소스를 불러오는 중이에요.</p>
+    <div class="mini-layout" id="mini-layout" hidden>
+      <div class="mini-preview">
+        <canvas id="mini-canvas" width="720" height="1280" tabindex="0" aria-label="9대16 영상 미리보기. 개체를 끌어 옮기고 모서리를 끌어 크기를 조절할 수 있어요."></canvas>
+        <div class="mini-controls"><button type="button" id="mini-play">재생</button><output class="mini-time" id="mini-time">0.00 / 0.00초</output></div>
+        <div class="mini-align" id="mini-align" role="group" aria-label="글자 가로 정렬">
+          <button type="button" class="mini-icon-button" data-align="left" aria-label="글자 왼쪽 정렬" title="글자 왼쪽 정렬"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 10h10M4 15h16M4 20h10"/></svg></button>
+          <button type="button" class="mini-icon-button" data-align="center" aria-label="글자 가운데 정렬" title="글자 가운데 정렬"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M7 10h10M4 15h16M7 20h10"/></svg></button>
+          <button type="button" class="mini-icon-button" data-align="right" aria-label="글자 오른쪽 정렬" title="글자 오른쪽 정렬"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M10 10h10M4 15h16M10 20h10"/></svg></button>
+        </div>
+        <div class="mini-object-controls">
+          <select id="mini-object-select" aria-label="미리보기 개체"></select>
+          <button type="button" id="mini-object-delete" disabled>개체 삭제</button>
+        </div>
+        <div class="mini-output">
+          <button type="button" class="primary" id="mini-export">MP4 내보내기</button>
+          <output id="mini-export-result" aria-live="polite"></output>
+        </div>
+      </div>
+      <div class="mini-workspace">
+        <h3>타임라인</h3>
+        <div class="mini-lanes">
+          <div class="mini-track-row"><span class="mini-track-name">시간</span><div class="mini-ruler" id="mini-ruler" aria-label="타임라인 시간 눈금"></div></div>
+          <div class="mini-track-row"><span class="mini-track-name">영상</span><div class="mini-lane" id="mini-video-track" aria-label="영상 컷 타임라인"></div></div>
+          <div class="mini-track-row"><span class="mini-track-name">오디오</span><div class="mini-lane" id="mini-audio-track" data-track="audio" aria-label="오디오 타임라인"></div></div>
+          <div class="mini-track-row"><span class="mini-track-name">자막</span><div class="mini-lane" id="mini-caption-track" data-track="caption" aria-label="자막 타임라인"></div></div>
+          <div class="mini-track-row"><span class="mini-track-name">스티커</span><div class="mini-lane" id="mini-sticker-track" data-track="sticker" aria-label="스티커 타임라인"></div></div>
+          <div class="mini-head-layer"><div id="mini-playhead" class="mini-playhead" role="slider" tabindex="0"
+            aria-label="재생 위치" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0"></div></div>
+        </div>
+        <div class="mini-caption-inline" id="mini-caption-inline" hidden><label for="mini-caption-edit">선택한 자막 문구</label><textarea id="mini-caption-edit" rows="2" maxlength="400"></textarea></div>
+        <button type="button" id="mini-restore-audio" hidden>기존 음성 추가</button>
+        <p class="mini-keys"><kbd>Space</kbd> 재생·일시정지 · <kbd>C</kbd> 나누기 · <kbd>Delete</kbd> 삭제 · <kbd>Q</kbd> 앞 자르기 · <kbd>W</kbd> 뒤 자르기</p>
+        <div class="mini-controls mini-toolbar">
+          <button type="button" class="mini-icon-button" id="mini-link-tracks" aria-pressed="true" aria-label="트랙 연결 켜짐" title="트랙 연결 켜짐">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path class="mini-link-on" d="M10 13a4 4 0 0 0 6 .4l3.5-3.5a4 4 0 0 0-5.7-5.7L12 6m2 5a4 4 0 0 0-6-.4L4.5 14a4 4 0 0 0 5.7 5.7L12 18"/><path class="mini-link-off" d="m3 3 18 18m-4.7-7.7 3.2-3.3a4 4 0 0 0-5.7-5.7L12 6m-4.4 4.6L4.5 14a4 4 0 0 0 5.7 5.7L12 18"/></svg>
+          </button>
+          <div class="mini-action-group" role="group" aria-label="편집 이력">
+            <button type="button" class="mini-icon-button" id="mini-undo" aria-label="실행 취소" title="실행 취소 (Ctrl+Z)" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5M4 9h10a5 5 0 1 1 0 10h-3"/></svg></button>
+            <button type="button" class="mini-icon-button" id="mini-redo" aria-label="다시 적용" title="다시 적용 (Ctrl+Shift+Z)" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 14 5-5-5-5m5 5H10a5 5 0 1 0 0 10h3"/></svg></button>
+          </div>
+          <button type="button" class="mini-icon-button primary" id="mini-save" aria-label="편집 저장" title="편집 저장"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h12l4 4v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm2 0v6h10V3M7 21v-8h10v8"/></svg></button>
+          <span id="mini-status" class="status" role="status"></span>
+        </div>
+        <section class="mini-block">
+        <h3>텍스트</h3>
+        <div class="mini-controls"><label for="mini-text-select">편집할 글자</label><select id="mini-text-select"></select><div class="mini-text-actions"><button type="button" id="mini-add-text">텍스트 추가</button><button type="button" id="mini-remove-text">텍스트 삭제</button></div></div>
+        <div id="mini-text-controls"></div>
+        </section>
+        <section class="mini-block" aria-labelledby="mini-sticker-title">
+          <h3 id="mini-sticker-title">스티커</h3>
+          <div class="mini-sticker-tools">
+          <div id="mini-sticker-options" class="mini-sticker-options" role="group" aria-label="추가할 스티커">
+            <button type="button" data-shape="rectangle"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="1"/></svg>사각형</button>
+            <button type="button" data-shape="circle"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/></svg>동그라미</button>
+            <button type="button" data-shape="star"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 3 6 7 1-5 5 1 8-6-4-6 4 1-8-5-5 7-1z"/></svg>별</button>
+            <button type="button" id="mini-upload-sticker" title="PC에서 PNG·JPG·WebP 이미지 선택">이미지 업로드</button>
+            <input type="file" id="mini-sticker-file" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" hidden>
+          </div>
+          <div id="mini-layer-actions" class="mini-layer-actions" role="group" aria-label="레이어 순서">
+            <button type="button" class="mini-icon-button" data-layer="up" aria-label="레이어 한 단계 위로" title="레이어 한 단계 위로" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg></button>
+            <button type="button" class="mini-icon-button" data-layer="down" aria-label="레이어 한 단계 아래로" title="레이어 한 단계 아래로" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+            <button type="button" class="mini-icon-button" data-layer="top" aria-label="레이어 맨 위로" title="레이어 맨 위로" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14m-13 12 6-6 6 6"/></svg></button>
+            <button type="button" class="mini-icon-button" data-layer="bottom" aria-label="레이어 맨 아래로" title="레이어 맨 아래로" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19h14M6 7l6 6 6-6"/></svg></button>
+          </div>
+          </div>
+          <div id="mini-sticker-controls" class="mini-form mini-sticker-controls"></div>
+        </section>
+      </div>
+    </div>
+    </div>
+  </section>
+  <section class="panel mini" aria-labelledby="sns-title">
+    <div class="panel-title">
+      <h2 id="sns-title">SNS 게시</h2>
+      <button type="button" id="sns-toggle" aria-expanded="true" aria-controls="sns-body">접기</button>
+    </div>
+    <div id="sns-body">
+      <p class="sns-note" id="sns-status" role="status">영상을 완성하면 MP4와 게시 문구를 불러와요.</p>
+      <details class="sns-settings" id="sns-connect">
+        <summary>계정 연결 설정</summary>
+        <p class="sns-note">Zernio에서 Instagram과 TikTok 계정을 연결한 뒤 게시 권한이 있는 API 키를 여기에 입력하세요. 계정 두 개까지 무료예요.</p>
+        <div class="sns-options">
+          <label for="sns-key">Zernio API 키</label>
+          <input id="sns-key" type="password" autocomplete="off" spellcheck="false" maxlength="300">
+        </div>
+        <div class="sns-actions">
+          <a class="action-link" href="https://zernio.com/" target="_blank" rel="noopener noreferrer">Zernio 열기</a>
+          <button type="button" id="sns-save-key">연결 저장</button>
+          <button type="button" id="sns-refresh-accounts">계정 목록 갱신</button>
+          <button type="button" id="sns-disconnect" disabled>연결 해제</button>
+        </div>
+      </details>
+      <p class="sns-note" id="sns-connection-status" role="status"></p>
+      <div class="sns-grid" id="sns-content" hidden>
+        <video id="sns-video" controls playsinline preload="none" aria-label="SNS에 올릴 영상 미리보기"></video>
+        <div class="sns-details">
+          <p><strong id="sns-file"></strong> <span id="sns-info"></span></p>
+          <p class="sns-note" id="sns-duration-note"></p>
+          <label for="sns-caption">게시 문구</label>
+          <textarea id="sns-caption" maxlength="2200" placeholder="게시 문구를 입력해 주세요."></textarea>
+          <div class="sns-actions">
+            <button type="button" id="sns-copy-caption">게시 문구 복사</button>
+          </div>
+          <div id="sns-auto" class="sns-options" hidden>
+            <label>Instagram 계정<select id="sns-instagram"></select></label>
+            <fieldset id="sns-ig-options" hidden>
+              <legend>Instagram 게시 표시</legend>
+              <label class="sns-check"><input id="sns-ig-paid" type="checkbox"><span>유료 파트너십 표시</span></label>
+              <label class="sns-check"><input id="sns-ig-ai" type="checkbox"><span>AI 생성 콘텐츠 표시</span></label>
+              <p class="sns-note">유료 파트너십 표시는 Facebook 로그인으로 연결한 Instagram 프로 계정에서 지원해요.</p>
+            </fieldset>
+            <label>TikTok 계정<select id="sns-tiktok"></select></label>
+            <p class="sns-note" id="sns-tiktok-status" role="status"></p>
+            <fieldset id="sns-tt-options" hidden>
+              <legend>TikTok 게시 설정</legend>
+              <label>공개 범위<select id="sns-privacy"></select></label>
+              <label>상업 콘텐츠 표시<select id="sns-commercial"></select></label>
+              <label class="sns-check"><input id="sns-allow-comment" type="checkbox"><span>댓글 허용</span></label>
+              <label class="sns-check"><input id="sns-allow-duet" type="checkbox"><span>듀엣 허용</span></label>
+              <label class="sns-check"><input id="sns-allow-stitch" type="checkbox"><span>이어찍기 허용</span></label>
+              <label class="sns-check"><input id="sns-tt-ai" type="checkbox"><span>AI 생성 콘텐츠 표시</span></label>
+              <label class="sns-check">
+                <input id="sns-tiktok-consent" type="checkbox">
+                <span><strong>(필수)</strong> TikTok의 <a href="https://www.tiktok.com/legal/page/global/music-usage-confirmation/en" target="_blank" rel="noopener noreferrer">음악 사용 확인</a><span id="sns-brand-policy" hidden>과 <a href="https://www.tiktok.com/legal/page/global/bc-policy/en" target="_blank" rel="noopener noreferrer">브랜드 콘텐츠 정책</a></span>에 동의합니다.</span>
+              </label>
+            </fieldset>
+            <label class="sns-check">
+              <input id="sns-confirm" type="checkbox">
+              <span><strong>(필수)</strong> 영상, 문구, 게시 계정과 소스 사용 권한을 확인했어요. 게시를 요청하면 MP4와 문구가 Zernio를 통해 선택한 채널로 전송돼요.</span>
+            </label>
+            <div class="sns-actions"><button class="primary" id="sns-publish-now" type="button" disabled>백그라운드 게시</button></div>
+          </div>
+          <p id="sns-publish-status" class="sns-note" role="status"></p>
+          <ul id="sns-history" class="sns-history" hidden></ul>
+          <details class="sns-settings">
+            <summary>직접 올리기</summary>
+            <div class="sns-actions">
+              <a class="action-link" href="https://www.instagram.com/" target="_blank" rel="noopener noreferrer">Instagram 열기</a>
+              <a class="action-link" href="https://www.tiktok.com/tiktokstudio/upload" target="_blank" rel="noopener noreferrer">TikTok 업로드 열기</a>
+            </div>
+          </details>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+<script src="/mini/sns.js"></script>
+<script src="/mini/editor.js"></script>
+<script>
+  const defaultCta = '상품 정보 프로필링크 확인';
+  const labels = ['구간', '내레이션', '사용할 장면'];
+  const stages = ['source', 'login', 'search', 'design', 'materials', 'draft', 'production'];
+  const statuses = { waiting: '대기', active: '진행 중', done: '완료', skipped: '건너뜀' };
+  const get = id => document.getElementById(id);
+  const form = get('script-form');
+  const sourceButtons = [...document.querySelectorAll('button[data-source]')];
+  const sourceFeedback = get('source-feedback');
+  let draft;
+  let fields = [];
+  let dirty = false;
+  let previouslyProduced = false;
+  let refreshId = 0;
+  let submitting = false;
+  let choosingSource = false;
+
+  form.addEventListener('submit', event => event.preventDefault());
+  function toggleScript(open) {
+    get('script-body').hidden = !open;
+    get('toggle-script').textContent = open ? '접기' : '펼치기';
+    get('toggle-script').setAttribute('aria-expanded', String(open));
+  }
+  get('toggle-script').addEventListener('click', () => toggleScript(get('script-body').hidden));
+
+  function showHook() {
+    const hook = draft.hooks[get('hook').selectedIndex];
+    get('hook-preview').textContent = hook?.line || '';
+  }
+
+  function getEdits() {
+    return {
+      banner: get('banner').value,
+      title: get('title').value,
+      cta: get('cta').value,
+      scenes: fields.map(row => row.map(field => field.value)),
+    };
+  }
+
+  function rememberEdits() {
+    dirty = true;
+    try {
+      sessionStorage.setItem('draft-edits', JSON.stringify({ revision: draft.revision, ...getEdits() }));
+    } catch { /* 편집기 자체는 계속 사용할 수 있다. */ }
+  }
+
+  function showDraft(next) {
+    if (draft?.revision === next.revision || dirty) return;
+    draft = next;
+    labels[1] = draft.silent ? '화면 자막' : '내레이션';
+    get('script-column').textContent = labels[1];
+    get('intro').textContent = [draft.voice, draft.design, draft.fonts].filter(Boolean).join(' · ');
+    get('intro-note').textContent = draft.silent ? '화면 자막을 직접 수정할 수 있어요.' : '내레이션은 영상 자막으로 그대로 사용해요.';
+    get('intro').hidden = false;
+    get('intro-note').hidden = false;
+
+    let saved;
+    try {
+      const local = JSON.parse(sessionStorage.getItem('draft-edits'));
+      if (local?.revision === draft.revision) saved = local;
+    } catch { /* 브라우저 저장 상태를 읽지 못하면 초안으로 연다. */ }
+
+    get('banner').value = saved?.banner ?? draft.banner;
+    get('title').value = saved?.title ?? draft.title;
+    get('cta').value = saved?.cta ?? (draft.cta?.trim() || defaultCta);
+    const hooks = get('hook');
+    hooks.replaceChildren(...draft.hooks.map(hook => new Option(hook.label)));
+    const selected = draft.hooks.findIndex(hook => hook.recommended);
+    if (selected >= 0) hooks.selectedIndex = selected;
+    get('hook-controls').hidden = draft.hooks.length === 0;
+    get('hook-preview').hidden = draft.hooks.length === 0;
+    showHook();
+
+    const table = get('scenes');
+    table.replaceChildren();
+    fields = draft.scenes.map((scene, rowIndex) => {
+      const row = table.insertRow();
+      return scene.map((value, columnIndex) => {
+        const label = document.createElement('label');
+        label.className = 'mobile-label';
+        label.textContent = labels[columnIndex];
+        const field = document.createElement(columnIndex === 0 ? 'input' : 'textarea');
+        if (columnIndex === 1) field.className = 'narration';
+        field.id = ['scene', rowIndex, columnIndex].join('-');
+        label.htmlFor = field.id;
+        field.setAttribute('aria-label', (rowIndex + 1) + '번째 구간 ' + labels[columnIndex]);
+        field.value = saved?.scenes?.[rowIndex]?.[columnIndex] ?? value;
+        row.insertCell().append(label, field);
+        return field;
+      });
+    });
+    dirty = Boolean(saved);
+    get('empty-draft').hidden = true;
+    form.hidden = false;
+  }
+
+  function showWorkflow(workflow) {
+    for (const button of sourceButtons) {
+      button.setAttribute('aria-pressed', String(workflow.sourceMode === button.dataset.source));
+      button.disabled = choosingSource;
+    }
+    get('rednote-link').hidden = workflow.sourceMode !== 'rednote' || workflow.stages?.login !== 'active';
+    for (const stage of stages) {
+      const badge = get('stage-' + stage);
+      const status = workflow.stages?.[stage];
+      if (Object.hasOwn(statuses, status) && badge.dataset.state !== status) {
+        badge.dataset.state = status;
+        badge.textContent = statuses[status];
+      }
+    }
+    const detail = get('workflow-detail');
+    const message = /^CapCut|^장면, 음성|^완성 영상을 확인/.test(workflow.message ?? '') ?
+      '최종 영상을 검수하고 저장했어요.' : workflow.message ?? '제작에 사용할 영상 종류를 선택해 주세요.';
+    if (detail.textContent !== message) detail.textContent = message;
+    if (draft && !submitting && workflow.draft?.revision !== draft.revision &&
+        (workflow.stages?.draft === 'done' || workflow.message?.startsWith('영상 제작을 마치지 못했어요.'))) {
+      clearEdits();
+    }
+    if (workflow.draft) showDraft(workflow.draft);
+    const produced = workflow.stages?.production === 'done';
+    const producing = workflow.stages?.production === 'active';
+    for (const field of form.elements) field.disabled = producing || submitting;
+    get('produce').disabled = submitting || !workflow.draftReady || workflow.stages?.draft !== 'active' ||
+      workflow.draft?.revision !== draft?.revision || location.protocol === 'file:';
+    get('produce').textContent = producing || submitting ? '영상 제작 중…' : '위 대본으로 진행';
+    if (produced && !previouslyProduced) toggleScript(false);
+    if (!produced && previouslyProduced) toggleScript(true);
+    previouslyProduced = produced;
+    window.miniShorts?.update(produced, workflow.miniPlan || workflow.capcutReview?.plan);
+  }
+
+  function clearEdits() {
+    dirty = false;
+    try {
+      sessionStorage.removeItem('draft-edits');
+    } catch { /* 브라우저 저장을 사용하지 못해도 제출할 수 있다. */ }
+  }
+
+  get('hook').addEventListener('change', showHook);
+  get('apply-hook').addEventListener('click', () => {
+    const hook = draft.hooks[get('hook').selectedIndex];
+    fields[0][1].value = hook.line;
+    fields[0][2].value = hook.scene;
+    rememberEdits();
+    get('status').textContent = '첫 구간에 적용했어요.';
+  });
+  form.addEventListener('input', rememberEdits);
+
+  for (const button of sourceButtons) {
+    button.disabled = location.protocol === 'file:';
+    button.addEventListener('click', async () => {
+      if (choosingSource || button.disabled) return;
+      choosingSource = true;
+      for (const choice of sourceButtons) choice.disabled = true;
+      sourceFeedback.textContent = '제작 방식을 적용하고 있어요.';
+      sourceFeedback.hidden = false;
+      try {
+        const response = await fetch('/workflow/source', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ source: button.dataset.source }),
+        });
+        const workflow = await response.json();
+        if (!response.ok) throw new Error(workflow.message);
+        if (workflow.editorUrl) {
+          const next = new URL(workflow.editorUrl);
+          if (next.protocol !== location.protocol || next.hostname !== location.hostname) {
+            throw new Error('새 편집기 주소를 확인해 주세요.');
+          }
+          location.assign(next.href);
+          return;
+        }
+        ++refreshId;
+        sourceFeedback.hidden = true;
+        choosingSource = false;
+        showWorkflow(workflow);
+      } catch (error) {
+        sourceFeedback.textContent = error.message || '제작 방식 선택을 다시 확인해 주세요.';
+        sourceFeedback.hidden = false;
+        choosingSource = false;
+        for (const choice of sourceButtons) choice.disabled = false;
+        await refreshWorkflow(false);
+      }
+    });
+  }
+
+  get('produce').addEventListener('click', async () => {
+    const button = get('produce');
+    if (button.disabled || submitting) return;
+    const approved = { revision: draft.revision, ...getEdits() };
+    submitting = true;
+    button.disabled = true;
+    button.textContent = '영상 제작 중…';
+    for (const field of form.elements) field.disabled = true;
+    get('status').textContent = '현재 대본으로 영상 제작을 요청했어요.';
+    try {
+      const response = await fetch('/draft/produce', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(approved),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.message);
+      clearEdits();
+      get('status').textContent = result.message;
+    } catch (error) {
+      get('status').textContent = error.message || '영상 제작 요청을 확인해 주세요.';
+    } finally {
+      submitting = false;
+      for (const field of form.elements) field.disabled = false;
+      button.disabled = true;
+      await refreshWorkflow(false);
+    }
+  });
+
+  async function refreshWorkflow(poll = true) {
+    const id = ++refreshId;
+    try {
+      const response = await fetch('/workflow.json', { cache: 'no-store' });
+      if (response.ok) {
+        const workflow = await response.json();
+        if (id === refreshId) showWorkflow(workflow);
+      }
+    } catch { /* 미리보기 연결이 돌아올 때까지 현재 화면을 유지한다. */ }
+    if (poll) setTimeout(refreshWorkflow, 2000);
+  }
+
+  if (location.protocol === 'http:' || location.protocol === 'https:') refreshWorkflow();
+</script>
+</body>
+</html>
+
