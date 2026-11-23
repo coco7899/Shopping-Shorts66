@@ -90,7 +90,7 @@ async function deliver(directory, requestedReview) {
   }
 }
 
-module.exports = { deliver };
+module.exports = { deliver, findCodex };
 
 if (require.main === module) {
   const [, , directory, action, input] = process.argv;

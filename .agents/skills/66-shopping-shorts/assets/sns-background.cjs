@@ -4,10 +4,12 @@ const { spawn } = require('node:child_process');
 const { createHash, randomUUID } = require('node:crypto');
 
 const platforms = ['instagram', 'tiktok'];
-const terminal = new Set(['published', 'failed', 'review']);
+const terminal = new Set(['published', 'failed', 'review', 'deleted']);
 const options = ['allow_comment', 'allow_duet', 'allow_stitch'];
 const api = 'https://zernio.com/api/v1';
 const maxBytes = 300_000_000;
+const scheduleLead = 60_000;
+const scheduleSubmitLead = 30_000;
 const cleanId = /^[a-z\d_-]{1,100}$/i;
 
 function windowsSecret(text, decrypt) {
@@ -60,22 +62,23 @@ const readJson = async (file, fallback) => {
 };
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 
-async function request(key, route, { body, idempotency, seconds = 20 } = {}) {
+async function request(key, route, { body, method = body ? 'POST' : 'GET', idempotency, seconds = 20 } = {}) {
   const headers = { Authorization: 'Bearer ' + key };
   if (body) headers['Content-Type'] = 'application/json';
   if (idempotency) headers['Idempotency-Key'] = idempotency;
   const response = await fetch(api + route, {
-    method: body ? 'POST' : 'GET', headers, body: body && JSON.stringify(body),
+    method, headers, body: body && JSON.stringify(body),
     signal: AbortSignal.timeout(seconds * 1000), redirect: 'error',
   });
   const result = await response.json().catch(() => null);
-  if (!response.ok && !result?.post) {
+  if (!response.ok) {
     const message = response.status === 401 ? 'Zernio API 키를 확인해 주세요.' :
       response.status === 403 ? '계정 연결 상태와 API 키의 게시 권한을 확인해 주세요.' :
       response.status === 429 ? 'SNS 서비스의 요청 한도에 도달했어요.' :
       'Zernio가 요청을 처리하지 못했어요. 대시보드에서 상태를 확인해 주세요.';
     throw Object.assign(new Error(message), { status: response.status });
   }
+  if (response.status === 204 || method === 'DELETE') return result ?? {};
   if (!result) throw new Error('SNS 서비스 응답을 확인하지 못했어요.');
   return result;
 }
@@ -141,9 +144,23 @@ function applyStatus(job, response) {
       target.status = 'failed';
       target.message = '플랫폼에서 게시를 거절했어요. Zernio 게시 내역에서 이유를 확인해 주세요.';
     } else if (!terminal.has(target.status)) {
-      target.status = 'publishing';
+      target.status = job.scheduledFor && post.status === 'scheduled' ? 'scheduled' : 'publishing';
     }
   }
+}
+
+function scheduledTime(value) {
+  const time = typeof value === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(value) ?
+    Date.parse(value) : NaN;
+  if (!Number.isFinite(time) || time < Date.now() + scheduleLead) {
+    throw new Error('예약 시간은 현재보다 최소 1분 뒤로 선택해 주세요.');
+  }
+  return new Date(time).toISOString();
+}
+
+function canManage(job) {
+  return Boolean(job?.postId && Date.parse(job.scheduledFor) >= Date.now() + scheduleSubmitLead &&
+    job.targets.every(target => target.status === 'scheduled'));
 }
 
 function snsBackground(directory, keyFile, deps = {}) {
@@ -224,6 +241,7 @@ function snsBackground(directory, keyFile, deps = {}) {
     if (accepting || working) throw new Error('다른 게시 요청을 처리하고 있어요.');
     accepting = true;
     try {
+      const scheduledFor = body.scheduledFor == null ? undefined : scheduledTime(body.scheduledFor);
       if (body.confirm !== true || typeof body.caption !== 'string' || body.caption.length > 2200 ||
           !Array.isArray(body.accounts) || !body.accounts.length || body.accounts.length > 2 ||
           new Set(body.accounts).size !== body.accounts.length || body.accounts.some(id => typeof id !== 'string' || !cleanId.test(id))) {
@@ -249,16 +267,60 @@ function snsBackground(directory, keyFile, deps = {}) {
       const digest = hash(await fs.readFile(video.file));
       const jobs = await readJson(jobsFile, []);
       if (jobs.some(job => job.digest === digest && job.targets.some(target =>
-        target.status !== 'failed' && selected.some(account => account.id === target.id)))) {
+        !['failed', 'deleted'].includes(target.status) && selected.some(account => account.id === target.id)))) {
         throw new Error('같은 MP4의 게시 요청이 이미 있어요. 아래 결과를 확인해 주세요.');
       }
       const job = { id: randomUUID(), projectKey: body.projectKey, file: video.file, digest,
-        filename: path.basename(video.file), caption: body.caption.trim(), created: Date.now(),
+        filename: video.filename ?? path.basename(video.file), caption: body.caption.trim(), created: Date.now(), scheduledFor,
         targets: selected.map(item => ({ ...item, status: 'queued' })), ttSettings,
         instagram: ig ? { isPaidPartnership: body.instagramPaid === true, isAiGenerated: body.instagramAi === true } : undefined };
       jobs.push(job);
       await saveJson(jobsFile, jobs);
       return job.id;
+    } finally {
+      accepting = false;
+    }
+  }
+
+  async function manageSchedule(body, remove) {
+    if (accepting || working) throw new Error('다른 게시 요청을 처리하고 있어요. 잠시 후 다시 시도해 주세요.');
+    accepting = true;
+    try {
+      const scheduledFor = remove ? undefined : scheduledTime(body.scheduledFor);
+      if (!remove && (typeof body.caption !== 'string' || body.caption.length > 2200)) {
+        throw new Error('게시 문구를 2,200자 이내로 입력해 주세요.');
+      }
+      const jobs = await readJson(jobsFile, []);
+      const job = jobs.find(item => item.id === body.id);
+      if (remove && job?.targets.every(target => target.status === 'deleted')) return;
+      if (!canManage(job)) throw new Error('예약이 임박했거나 이미 처리됐어요. Zernio에서 상태를 확인해 주세요.');
+      const key = await connection();
+      if (!key) throw new Error('SNS 계정을 먼저 연결해 주세요.');
+      const route = '/posts/' + encodeURIComponent(job.postId);
+      const { post } = await call(key, route);
+      if (post?._id !== job.postId || post.status !== 'scheduled' ||
+          Date.parse(post.scheduledFor) < Date.now() + scheduleSubmitLead || !Number.isFinite(Date.parse(post.scheduledFor)) ||
+          !job.targets.every(target => post.platforms?.some(item => item.platform === target.platform && item.status === 'pending'))) {
+        throw new Error('Zernio에서 수정할 수 있는 예약 상태인지 확인해 주세요.');
+      }
+      if (remove) {
+        await call(key, route, { method: 'DELETE' });
+        for (const target of job.targets) target.status = 'deleted';
+      } else {
+        const content = body.caption.trim();
+        const updated = await call(key, route, {
+          method: 'PUT', body: { content, scheduledFor: scheduledTime(scheduledFor), timezone: 'UTC' },
+        });
+        if (updated.post?._id !== job.postId || updated.post.status !== 'scheduled' ||
+            Date.parse(updated.post.scheduledFor) !== Date.parse(scheduledFor)) {
+          throw new Error('변경된 예약을 확인하지 못했어요. Zernio에서 확인해 주세요.');
+        }
+        job.caption = content;
+        job.scheduledFor = scheduledFor;
+        applyStatus(job, updated);
+        job.nextCheck = nextStatusCheck(job, Date.parse(scheduledFor));
+      }
+      await saveJson(jobsFile, jobs);
     } finally {
       accepting = false;
     }
@@ -275,11 +337,15 @@ function snsBackground(directory, keyFile, deps = {}) {
       const saved = await readJson(keyFile, null);
       if (!saved?.sealed) return;
       const key = await protect(saved.sealed, true);
+      const scheduledTime = Date.parse(job.scheduledFor);
       try {
         if (job.postId) {
           applyStatus(job, await call(key, '/posts/' + encodeURIComponent(job.postId)));
-          job.nextCheck = Date.now() + (Date.now() - job.created > 300_000 ? 120_000 : 12_000);
+          job.nextCheck = nextStatusCheck(job, scheduledTime);
         } else {
+          if (scheduledTime < Date.now() + scheduleSubmitLead) {
+            throw Object.assign(new Error('예약 시간이 너무 가까워졌어요.'), { scheduleExpired: true });
+          }
           if (!job.mediaUrl) {
             const stat = await fs.stat(job.file);
             if (stat.size <= 0 || stat.size > maxBytes) {
@@ -291,23 +357,37 @@ function snsBackground(directory, keyFile, deps = {}) {
             job.mediaUrl = await upload(key, bytes, call, put);
           }
           if ((await readJson(keyFile, null))?.sealed !== saved.sealed) return;
+          if (scheduledTime < Date.now() + scheduleSubmitLead) {
+            throw Object.assign(new Error('예약 시간이 너무 가까워졌어요.'), { scheduleExpired: true });
+          }
           job.submittedAt ??= Date.now();
           for (const target of job.targets) target.status = 'publishing';
           await saveJson(jobsFile, jobs);
           if (Date.now() - job.submittedAt > 30 * 60_000) {
             throw new Error('게시 응답이 지연되어 Zernio에서 게시 여부를 확인해야 해요.');
           }
-          const body = { content: job.caption, publishNow: true,
+          const timing = job.scheduledFor ? { scheduledFor: job.scheduledFor, timezone: 'UTC' } : { publishNow: true };
+          const body = { content: job.caption, ...timing,
             mediaItems: [{ type: 'video', url: job.mediaUrl }],
             platforms: job.targets.map(target => ({ platform: target.platform, accountId: target.id,
               ...(target.platform === 'instagram' ? { platformSpecificData: job.instagram } : {}) })),
             ...(job.ttSettings ? { tiktokSettings: job.ttSettings } : {}) };
           if ((await readJson(keyFile, null))?.sealed !== saved.sealed) return;
+          if (scheduledTime < Date.now() + scheduleSubmitLead) {
+            throw Object.assign(new Error('예약 시간이 너무 가까워졌어요.'), { scheduleExpired: true });
+          }
           applyStatus(job, await call(key, '/posts', { body, idempotency: job.id, seconds: 75 }));
-          job.nextCheck = Date.now() + 10_000;
+          job.nextCheck = nextStatusCheck(job, scheduledTime);
         }
       } catch (error) {
-        if (job.postId && Date.now() - job.created < 24 * 60 * 60_000) {
+        if (error.scheduleExpired) {
+          for (const target of job.targets.filter(target => !terminal.has(target.status))) {
+            target.status = job.submittedAt ? 'review' : 'failed';
+            target.message = job.submittedAt ?
+              '예약 시간이 가까워졌어요. Zernio에서 기존 예약 여부를 확인해 주세요.' :
+              '예약 시간이 가까워져 등록하지 않았어요. 새 예약 시간으로 다시 시도해 주세요.';
+          }
+        } else if (job.postId && Date.now() - (scheduledTime || job.created) < 24 * 60 * 60_000) {
           job.nextCheck = Date.now() + 60_000;
         } else if (job.submittedAt && !error.status && Date.now() - job.submittedAt < 29 * 60_000) {
           job.nextCheck = Date.now() + 35_000;
@@ -326,14 +406,48 @@ function snsBackground(directory, keyFile, deps = {}) {
     }
   }
 
+  function nextStatusCheck(job, scheduledTime) {
+    const now = Date.now();
+    if (scheduledTime > now) return Math.min(scheduledTime + 10_000, now + 60 * 60_000);
+    return now + (now - (scheduledTime || job.created) > 300_000 ? 120_000 : 12_000);
+  }
+
+  async function hidePublished(id) {
+    if (accepting || working) throw new Error('게시 내역을 처리하고 있어요. 잠시 후 다시 시도해 주세요.');
+    accepting = true;
+    try {
+      const jobs = await readJson(jobsFile, []);
+      const job = jobs.find(item => item.id === id);
+      if (!job?.targets.some(target => target.status === 'published')) {
+        throw new Error('게시 완료 항목을 찾지 못했어요.');
+      }
+      const hidden = job.hiddenPublishedPlatforms ?? [];
+      const published = job.targets.filter(target => target.status === 'published').map(target => target.platform);
+      if (published.every(platform => hidden.includes(platform))) return;
+      job.hiddenPublishedPlatforms = [...new Set([...hidden, ...published])];
+      await saveJson(jobsFile, jobs);
+    } finally {
+      accepting = false;
+    }
+  }
+
   async function history(projectKey) {
     const jobs = await readJson(jobsFile, []);
-    return jobs.filter(item => item.projectKey === projectKey).slice(-8).reverse().map(job => ({
-      id: job.id, filename: job.filename, targets: job.targets,
+    const matching = jobs.filter(item => !projectKey || item.projectKey === projectKey).reverse().flatMap(job => {
+      if (!job.hiddenPublishedPlatforms?.length) return [job];
+      const targets = job.targets.filter(target => target.status !== 'published' ||
+        !job.hiddenPublishedPlatforms.includes(target.platform));
+      return targets.length ? [{ ...job, targets }] : [];
+    });
+    const scheduled = matching.filter(job => job.targets.some(target => target.status === 'scheduled'));
+    const recent = matching.filter(job => !scheduled.includes(job)).slice(0, 8);
+    return [...scheduled, ...recent].map(job => ({
+      id: job.id, projectKey: job.projectKey, filename: job.filename, targets: job.targets, scheduledFor: job.scheduledFor,
+      ...(canManage(job) ? { editable: true, caption: job.caption } : {}),
     }));
   }
 
-  return { connect, disconnect, currentAccounts, tiktok, enqueue, tick, history };
+  return { connect, disconnect, currentAccounts, tiktok, enqueue, tick, history, manageSchedule, hidePublished };
 }
 
-module.exports = { snsBackground };
+module.exports = { snsBackground, maxBytes };

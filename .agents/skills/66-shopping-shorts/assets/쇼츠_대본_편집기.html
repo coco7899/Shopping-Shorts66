@@ -135,16 +135,58 @@
       min-height: 44px;
     }
     .panel-title > button { width: 84px; padding-inline: 8px; white-space: nowrap; }
-    .sns-grid { display: grid; grid-template-columns: minmax(140px, 190px) minmax(0, 1fr); gap: 18px; margin-top: 15px; }
-    .sns-grid video { display: block; width: 100%; aspect-ratio: 9 / 16; background: #111827; border-radius: 8px; }
+    .sns-panel .panel-title { margin-bottom: 16px; }
+    .sns-source {
+      padding: 12px 14px;
+      border: 1px solid #c7dbed;
+      border-radius: 12px;
+      background: #eaf3fc;
+    }
+    .sns-source h3, #sns-publishing-heading { margin: 0 0 8px; font-size: 16px; }
+    .sns-source .sns-actions { margin: 0; }
+    .sns-source .sns-note { margin: 8px 0 0; }
+    .sns-panel .sns-note:empty { display: none; }
+    .sns-add { border-color: #9fbfd8; color: #17365d; }
+    .sns-add span { margin-inline-end: 6px; font-size: 18px; line-height: 1; }
+    .sns-grid { display: grid; grid-template-columns: minmax(140px, 180px) minmax(0, 1fr); gap: 18px; margin-top: 16px; }
+    .sns-preview-card {
+      align-self: start;
+      min-width: 0;
+      padding: 8px;
+      border: 1px solid #dae4ef;
+      border-radius: 12px;
+      background: #f2f6fb;
+    }
+    .sns-preview-card video { display: block; width: 100%; aspect-ratio: 9 / 16; background: #111827; border-radius: 10px; }
     .sns-details { min-width: 0; }
     .sns-details p { margin: 0 0 9px; overflow-wrap: anywhere; }
+    .sns-file-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 8px; }
+    #sns-info { color: #475a70; font-size: 13px; }
     .sns-details textarea { min-height: 150px; margin-top: 5px; }
+    .sns-caption-actions button { padding-inline: 10px; font-size: 14px; }
+    #sns-generate-caption { background: #e6f4ff; border-color: #9fbfd8; }
     .sns-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 10px; }
+    .sns-actions button[aria-pressed="true"] { background: #e6f4ff; border-color: #17365d; }
     .sns-note { font-size: 14px; color: #475a70; }
     .sns-note[data-warn="true"] { color: #864208; }
     .sns-settings { margin-block: 14px; }
     .sns-settings summary { cursor: pointer; font-weight: 700; }
+    .sns-panel #sns-connect {
+      padding: 10px 14px;
+      border: 1px solid #cedbe9;
+      border-radius: 10px;
+      margin: 10px 0;
+    }
+    .sns-panel #sns-connect[open] { background: #f7faff; }
+    .sns-panel #sns-auto {
+      gap: 10px;
+      padding: 14px;
+      border: 1px solid #cddded;
+      border-radius: 12px;
+      background: #f3f7fc;
+      margin-top: 16px;
+    }
+    #sns-auto > .sns-actions { margin: 0; }
     .sns-options { display: grid; gap: 8px; margin-block: 10px; }
     .sns-options label { display: block; }
     .sns-options input[type="checkbox"] { width: auto; min-height: auto; margin-inline-end: 6px; }
@@ -163,12 +205,94 @@
     .sns-check input[type="checkbox"] { margin: 4px 0 0; accent-color: #32669a; }
     .sns-options fieldset { min-width: 0; border: 1px solid #a4b4c8; border-radius: 8px; }
     .sns-options fieldset .sns-check { margin-block: 6px; }
-    .sns-options select, .sns-options input[type="password"] { display: block; margin-top: 5px; }
+    .sns-options select, .sns-options input[type="password"], .sns-schedule-fields input { display: block; margin-top: 5px; }
     #sns-privacy, #sns-commercial { background-color: #fff0df; }
-    .sns-history { padding-inline-start: 22px; overflow-wrap: anywhere; }
+    .sns-schedule-fields { display: grid; grid-template-columns: minmax(0, 180px) minmax(0, 120px); gap: 8px; }
+    .sns-schedule-fields input { background-color: #fff0df; }
+    .sns-time-shortcuts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .sns-time-shortcuts button { padding-inline: 10px; font-size: 14px; }
+    .sns-time-shortcuts button[aria-pressed="true"] { background: #e6f4ff; border-color: #17365d; }
+    .sns-history-groups { display: grid; gap: 10px; margin-top: 16px; }
+    .sns-history-group {
+      min-width: 0;
+      overflow-wrap: anywhere;
+      padding: 12px 14px;
+      border: 1px solid #d5e0eb;
+      border-radius: 10px;
+    }
+    .sns-history-group h3 { margin: 0; font-size: 16px; }
+    .sns-history-scheduled { border-inline-start: 4px solid #c58141; }
+    .sns-history-published { border-inline-start: 4px solid #548375; }
+    .sns-history-group h3:focus { outline-offset: 4px; }
+    .sns-history-group summary { cursor: pointer; font-weight: 700; }
+    .sns-history-group .sns-note { margin: 6px 0 0; }
+    .sns-history { list-style: none; margin: 8px 0 0; padding: 0; }
+    .sns-history > li { padding: 10px 12px; border-radius: 8px; background: #f2f7fc; }
+    .sns-history > li + li { margin-top: 6px; }
+    .sns-history-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+      align-items: start;
+      gap: 8px 16px;
+    }
+    .sns-history-channels:last-child { grid-column: 2 / -1; }
+    .sns-history-channel, .sns-history-controls {
+      display: flex;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 4px 12px;
+    }
+    .sns-history-channel { color: #475a70; font-size: 14px; }
+    .sns-history-channel + .sns-history-channel { margin-top: 6px; }
+    .sns-history-channel a { color: #17365d; white-space: nowrap; }
+    .sns-post-link { font-weight: 700; text-underline-offset: 3px; }
+    .sns-history-channel [aria-disabled="true"] { opacity: .7; white-space: nowrap; }
+    .sns-history-controls { gap: 6px; }
+    .sns-history-controls button { padding-inline: 10px; white-space: nowrap; }
+    .sns-history-remove {
+      display: grid;
+      place-items: center;
+      width: 44px;
+      padding: 0;
+      color: #69425a;
+      border-color: #decbd6;
+    }
+    .sns-history-remove:hover { background: #f9edf1; border-color: #a36682; }
+    .sns-trash-icon {
+      position: relative;
+      width: 12px;
+      height: 11px;
+      margin-top: 4px;
+      border: 1.5px solid currentColor;
+      border-top: 0;
+      border-radius: 0 0 3px 3px;
+    }
+    .sns-trash-icon::before, .sns-trash-icon::after {
+      position: absolute;
+      left: 50%;
+      transform: translateX(-50%);
+      content: "";
+    }
+    .sns-trash-icon::before { width: 16px; top: -3px; border-top: 1.5px solid currentColor; }
+    .sns-trash-icon::after { width: 5px; height: 3px; top: -6px; border: 1.5px solid currentColor; border-bottom: 0; border-radius: 2px 2px 0 0; }
+    .sns-history-dialog {
+      box-sizing: border-box;
+      width: min(480px, calc(100% - 32px));
+      padding: 18px;
+      border: 1px solid #a4b4c8;
+      border-radius: 10px;
+      color: #172d49;
+      overflow-wrap: anywhere;
+    }
+    .sns-history-dialog h3 { margin-top: 0; }
+    .sns-history-dialog video { display: block; max-width: 100%; max-height: 34vh; margin: 0 auto; }
+    .sns-history-dialog #sns-view-caption { white-space: pre-wrap; }
     @media (max-width: 680px) {
       .sns-grid { grid-template-columns: minmax(0, 1fr); }
-      .sns-grid video { max-width: 190px; }
+      .sns-preview-card { width: min(100%, 174px); }
+      .sns-history-row { grid-template-columns: minmax(0, 1fr) auto; }
+      .sns-history-row > strong, .sns-history-controls { grid-column: 1 / -1; }
+      .sns-history-channels:last-child { grid-column: 1 / -1; }
     }
     .mini-layout { display: grid; grid-template-columns: minmax(180px, 260px) minmax(0, 1fr); gap: 24px; margin-top: 16px; }
     .mini-preview {
@@ -442,13 +566,23 @@
     </div>
     </div>
   </section>
-  <section class="panel mini" aria-labelledby="sns-title">
+  <section class="panel mini sns-panel" aria-labelledby="sns-title">
     <div class="panel-title">
       <h2 id="sns-title">SNS 게시</h2>
       <button type="button" id="sns-toggle" aria-expanded="true" aria-controls="sns-body">접기</button>
     </div>
     <div id="sns-body">
-      <p class="sns-note" id="sns-status" role="status">영상을 완성하면 MP4와 게시 문구를 불러와요.</p>
+      <section class="sns-source" aria-labelledby="sns-source-heading">
+        <h3 id="sns-source-heading">게시할 영상</h3>
+        <div class="sns-actions" role="group" aria-label="게시할 영상 선택">
+          <button type="button" class="sns-add" id="sns-add-video"><span aria-hidden="true">+</span>MP4 직접 추가</button>
+          <input id="sns-upload-file" type="file" accept=".mp4,video/mp4" aria-label="게시할 MP4" hidden>
+          <button type="button" id="sns-use-edited" aria-pressed="false" hidden>편집기 완성본</button>
+          <button type="button" id="sns-use-upload" aria-pressed="false" hidden>직접 추가한 영상</button>
+        </div>
+        <p class="sns-note" id="sns-upload-status" role="status" hidden></p>
+        <p class="sns-note" id="sns-status" role="status">편집기에서 영상을 완성하거나 MP4를 직접 추가하세요.</p>
+      </section>
       <details class="sns-settings" id="sns-connect">
         <summary>계정 연결 설정</summary>
         <p class="sns-note">Zernio에서 Instagram과 TikTok 계정을 연결한 뒤 게시 권한이 있는 API 키를 여기에 입력하세요. 계정 두 개까지 무료예요.</p>
@@ -465,16 +599,29 @@
       </details>
       <p class="sns-note" id="sns-connection-status" role="status"></p>
       <div class="sns-grid" id="sns-content" hidden>
-        <video id="sns-video" controls playsinline preload="none" aria-label="SNS에 올릴 영상 미리보기"></video>
+        <div class="sns-preview-card">
+          <video id="sns-video" controls playsinline preload="metadata" aria-label="SNS에 올릴 영상 미리보기"></video>
+        </div>
         <div class="sns-details">
-          <p><strong id="sns-file"></strong> <span id="sns-info"></span></p>
+          <p class="sns-file-line"><strong id="sns-file"></strong> <span id="sns-info"></span></p>
           <p class="sns-note" id="sns-duration-note"></p>
           <label for="sns-caption">게시 문구</label>
           <textarea id="sns-caption" maxlength="2200" placeholder="게시 문구를 입력해 주세요."></textarea>
-          <div class="sns-actions">
+          <div class="sns-actions sns-caption-actions">
             <button type="button" id="sns-copy-caption">게시 문구 복사</button>
+            <button type="button" id="sns-generate-caption" hidden>영상 분석해서 문구 작성</button>
+            <button type="button" id="sns-caption-connect" hidden>Codex 연결</button>
+            <button type="button" id="sns-apply-caption" hidden>새 초안 적용</button>
           </div>
-          <div id="sns-auto" class="sns-options" hidden>
+          <p id="sns-caption-status" class="sns-note" role="status"></p>
+          <details id="sns-caption-handoff" class="sns-settings" hidden>
+            <summary>채팅에서 문구 작성</summary>
+            <label for="sns-caption-request">Codex 채팅에 보낼 문구 작성 요청</label>
+            <textarea id="sns-caption-request" rows="3" readonly></textarea>
+            <div class="sns-actions"><button type="button" id="sns-copy-request">요청 복사</button></div>
+          </details>
+          <section id="sns-auto" class="sns-options" aria-labelledby="sns-publishing-heading" hidden>
+            <h3 id="sns-publishing-heading">발행 설정</h3>
             <label>Instagram 계정<select id="sns-instagram"></select></label>
             <fieldset id="sns-ig-options" hidden>
               <legend>Instagram 게시 표시</legend>
@@ -501,10 +648,31 @@
               <input id="sns-confirm" type="checkbox">
               <span><strong>(필수)</strong> 영상, 문구, 게시 계정과 소스 사용 권한을 확인했어요. 게시를 요청하면 MP4와 문구가 Zernio를 통해 선택한 채널로 전송돼요.</span>
             </label>
+            <label>게시 시점
+              <select id="sns-timing">
+                <option value="now">지금 게시</option>
+                <option value="scheduled">예약 발행</option>
+              </select>
+            </label>
+            <div id="sns-schedule-options" hidden>
+              <div class="sns-schedule-fields">
+                <label>예약 날짜 <input id="sns-schedule-date" type="date"></label>
+                <label>예약 시간 <input id="sns-schedule-time" type="text" inputmode="numeric" maxlength="5"
+                  placeholder="예: 18:30" aria-describedby="sns-schedule-note"></label>
+              </div>
+              <div class="sns-time-shortcuts" role="group" aria-label="예약 시간 빠른 선택" data-sns-clock="schedule">
+                <button type="button" data-time="09:00" aria-pressed="false">오전 9시</button>
+                <button type="button" data-time="10:00" aria-pressed="false">오전 10시</button>
+                <button type="button" data-time="12:00" aria-pressed="false">정오</button>
+                <button type="button" data-time="14:00" aria-pressed="false">오후 2시</button>
+                <button type="button" data-time="15:00" aria-pressed="false">오후 3시</button>
+                <button type="button" data-time="18:00" aria-pressed="false">오후 6시</button>
+                <button type="button" data-time="21:00" aria-pressed="false">오후 9시</button>
+              </div>
+              <p class="sns-note" id="sns-schedule-note"></p>
+            </div>
             <div class="sns-actions"><button class="primary" id="sns-publish-now" type="button" disabled>백그라운드 게시</button></div>
-          </div>
-          <p id="sns-publish-status" class="sns-note" role="status"></p>
-          <ul id="sns-history" class="sns-history" hidden></ul>
+          </section>
           <details class="sns-settings">
             <summary>직접 올리기</summary>
             <div class="sns-actions">
@@ -513,6 +681,57 @@
             </div>
           </details>
         </div>
+      </div>
+      <p id="sns-publish-status" class="sns-note" role="status"></p>
+      <div class="sns-history-groups">
+        <section class="sns-history-group sns-history-scheduled" aria-labelledby="sns-scheduled-heading">
+          <h3 id="sns-scheduled-heading">예약 발행 목록</h3>
+          <p id="sns-manage-status" class="sns-note" role="status"></p>
+          <form id="sns-edit" class="sns-options" hidden>
+            <div class="sns-schedule-fields">
+              <label>예약 날짜 <input id="sns-edit-date" type="date" required></label>
+              <label>예약 시간 <input id="sns-edit-time" type="text" inputmode="numeric" maxlength="5"
+                placeholder="예: 18:30" aria-describedby="sns-edit-note" required></label>
+            </div>
+            <div class="sns-time-shortcuts" role="group" aria-label="수정할 예약 시간 빠른 선택" data-sns-clock="edit">
+              <button type="button" data-time="09:00" aria-pressed="false">오전 9시</button>
+              <button type="button" data-time="10:00" aria-pressed="false">오전 10시</button>
+              <button type="button" data-time="12:00" aria-pressed="false">정오</button>
+              <button type="button" data-time="14:00" aria-pressed="false">오후 2시</button>
+              <button type="button" data-time="15:00" aria-pressed="false">오후 3시</button>
+              <button type="button" data-time="18:00" aria-pressed="false">오후 6시</button>
+              <button type="button" data-time="21:00" aria-pressed="false">오후 9시</button>
+            </div>
+            <p class="sns-note" id="sns-edit-note"></p>
+            <label for="sns-edit-caption">예약 게시 문구</label>
+            <textarea id="sns-edit-caption" maxlength="2200"></textarea>
+            <div class="sns-actions">
+              <button class="primary" id="sns-save-edit" type="submit">예약 수정 저장</button>
+              <button id="sns-cancel-edit" type="button">닫기</button>
+            </div>
+          </form>
+          <p id="sns-scheduled-empty" class="sns-note" hidden>예약된 게시물이 없어요.</p>
+          <ul id="sns-scheduled-list" class="sns-history" role="list" aria-labelledby="sns-scheduled-heading" hidden></ul>
+        </section>
+        <section class="sns-history-group sns-history-published" aria-labelledby="sns-published-heading">
+          <h3 id="sns-published-heading" tabindex="-1">게시 완료 목록</h3>
+          <p id="sns-published-status" class="sns-note" role="status"></p>
+          <p id="sns-published-empty" class="sns-note" hidden>게시 완료된 항목이 없어요.</p>
+          <ul id="sns-published-list" class="sns-history" role="list" aria-labelledby="sns-published-heading" hidden></ul>
+        </section>
+        <details id="sns-other-group" class="sns-history-group" hidden>
+          <summary>기타 게시 내역 <span id="sns-other-count"></span></summary>
+          <ul id="sns-other-list" class="sns-history" role="list"></ul>
+        </details>
+        <dialog id="sns-view-schedule" class="sns-history-dialog" aria-labelledby="sns-view-heading">
+          <h3 id="sns-view-heading">예약 게시물</h3>
+          <strong id="sns-view-filename"></strong>
+          <p id="sns-view-accounts"></p>
+          <p id="sns-view-schedule-time"></p>
+          <video id="sns-view-video" controls playsinline preload="metadata" aria-label="예약 영상 미리보기" hidden></video>
+          <p id="sns-view-caption"></p>
+          <form method="dialog"><button type="submit">닫기</button></form>
+        </dialog>
       </div>
     </div>
   </section>

@@ -1,12 +1,14 @@
 const fs = require('node:fs/promises');
-const { createReadStream } = require('node:fs');
+const { createReadStream, createWriteStream } = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
 const { createHash, randomUUID } = require('node:crypto');
 const { execFile } = require('node:child_process');
 const { promisify } = require('node:util');
 const { pipeline } = require('node:stream/promises');
-const { snsBackground } = require('./sns-background.cjs');
+const { Transform } = require('node:stream');
+const { snsBackground, maxBytes: maxSnsVideoBytes } = require('./sns-background.cjs');
+const { uploadedCaptions } = require('./sns-caption.cjs');
 const { editorRuntime, sessionRoot } = require('./editor-runtime.cjs');
 
 const execute = promisify(execFile);
@@ -18,6 +20,7 @@ const within = (root, file) => {
 const seconds = value => Number((value / 1000).toFixed(3));
 const imageId = /^[a-f0-9]{64}$/;
 const maxImageBytes = 20 * 1024 * 1024;
+const uploadIdPattern = /^upload-[a-f0-9-]{36}$/;
 
 async function readBody(request, limit, errorMessage) {
   const chunks = [];
@@ -125,8 +128,10 @@ function miniEditor(workspace, directory) {
   const stateFile = path.join(directory, 'mini-edit.json');
   const exportFolder = path.join(directory, '편집결과');
   const exportRecord = path.join(directory, 'sns-export.json');
+  const uploadFolder = path.join(directory, 'sns-uploads');
   const imageFolder = path.join(directory, 'mini-images');
   const runtime = editorRuntime(workspace);
+  const captions = uploadedCaptions(uploadFolder, runtime.ffmpeg);
   const publisher = snsBackground(directory, path.join(sessionRoot(workspace), '.sns-connection.json'));
   let exporting = false;
 
@@ -292,6 +297,59 @@ function miniEditor(workspace, directory) {
       .replace(/\[([^\]\r\n]+)\]\((https?:\/\/[^)\s]+)\)/g, '$1 · $2').trim();
   }
 
+  async function storeSnsUpload(request, filename) {
+    const size = Number(request.headers['content-length']);
+    const limitMessage = '300MB 이하의 MP4 영상만 추가할 수 있어요.';
+    if (!/^[^\\/:*?"<>|\x00-\x1f]{1,240}\.mp4$/i.test(filename ?? '') || size > maxSnsVideoBytes) {
+      throw new Error(limitMessage);
+    }
+    await fs.mkdir(uploadFolder, { recursive: true });
+    const folder = await fs.realpath(uploadFolder);
+    if (!within(directory, folder)) throw new Error('SNS 영상 저장 폴더를 확인해 주세요.');
+    const key = 'upload-' + randomUUID();
+    const file = path.join(folder, key + '.mp4');
+    let bytes = 0;
+    const bounded = new Transform({
+      transform(chunk, encoding, done) {
+        bytes += chunk.length;
+        if (bytes > maxSnsVideoBytes) done(new Error(limitMessage));
+        else done(null, chunk);
+      },
+    });
+    try {
+      await pipeline(request, bounded, createWriteStream(file, { flags: 'wx' }));
+      const probe = await execute(runtime.ffmpeg, ['-hide_banner', '-nostdin', '-protocol_whitelist', 'file',
+        '-f', 'mov', '-i', file, '-map', '0:v:0',
+        '-frames:v', '1', '-an', '-f', 'null', '-'], { windowsHide: true, timeout: 20_000 })
+        .catch(() => { throw new Error('MP4 영상이나 FFmpeg 설정을 확인해 주세요.'); });
+      const match = /Duration: (\d+):(\d+):(\d+(?:\.\d+)?)/.exec(probe.stderr);
+      const duration = match && Number(match[1]) * 3600 + Number(match[2]) * 60 + Number(match[3]);
+      if (!/\bInput #0, mov,mp4,/.test(probe.stderr) || !(duration > 0)) {
+        throw new Error('재생할 수 있는 MP4 영상을 선택해 주세요.');
+      }
+      await fs.writeFile(path.join(folder, key + '.json'), JSON.stringify({ filename, duration }), { flag: 'wx' });
+      return key;
+    } catch (error) {
+      await fs.unlink(file).catch(() => {});
+      throw error;
+    }
+  }
+
+  async function snsSource(uploadKey) {
+    if (uploadKey) {
+      if (!uploadIdPattern.test(uploadKey)) throw new Error('추가한 SNS 영상을 다시 선택해 주세요.');
+      const file = await fs.realpath(path.join(uploadFolder, uploadKey + '.mp4'));
+      const meta = await readJson(path.join(uploadFolder, uploadKey + '.json'));
+      if (!within(uploadFolder, file)) throw new Error('SNS 영상 저장 폴더를 확인해 주세요.');
+      const { draft: caption, updatedAt: captionUpdatedAt } = await captions.read(uploadKey);
+      return { ...meta, key: uploadKey, file, caption, captionUpdatedAt, uploaded: true, exported: false };
+    }
+    const data = await load();
+    if (!data) return null;
+    const video = await snsVideo(data);
+    return { ...video, key: data.project.key, filename: path.basename(video.file), caption: await snsCaption(data) };
+  }
+
   const serve = async (request, response, origin) => {
     response.setHeader('Cache-Control', 'no-store');
     try {
@@ -307,10 +365,16 @@ function miniEditor(workspace, directory) {
       if (sns && (request.headers.host !== new URL(origin).host || request.headers['sec-fetch-site'] === 'cross-site')) {
         response.writeHead(403).end(); return;
       }
-      const expectedType = url === '/mini/image-upload' ? 'image/png' : 'application/json';
+      const expectedType = url === '/mini/image-upload' ? 'image/png' :
+        url === '/mini/sns/upload' ? 'video/mp4' : 'application/json';
       if (request.method === 'POST' && (request.headers.origin !== origin ||
           String(request.headers['content-type']).split(';', 1)[0].trim().toLowerCase() !== expectedType)) {
         response.writeHead(403).end(); return;
+      }
+      if (request.method === 'POST' && url === '/mini/sns/upload') {
+        const key = await storeSnsUpload(request, address.searchParams.get('filename'));
+        response.writeHead(201, { 'Content-Type': 'application/json; charset=utf-8' }).end(JSON.stringify({ key }));
+        return;
       }
       if (sns && url.startsWith('/mini/sns/auto/')) {
         response.setHeader('Content-Type', 'application/json; charset=utf-8');
@@ -322,16 +386,33 @@ function miniEditor(workspace, directory) {
           result = await publisher.history(address.searchParams.get('project'));
         } else if (request.method === 'POST' && action === 'disconnect') {
           result = await publisher.disconnect();
-        } else if (request.method === 'POST' && (action === 'connect' || action === 'publish')) {
+        } else if (action === 'caption-connection' && ['GET', 'POST'].includes(request.method)) {
+          result = await captions.connection(request.method === 'POST');
+        } else if (request.method === 'GET' && action === 'caption') {
+          const key = address.searchParams.get('upload');
+          if (!uploadIdPattern.test(key ?? '')) throw new Error('직접 추가한 MP4를 선택해 주세요.');
+          const video = await snsSource(key);
+          result = { draft: video.caption, updatedAt: video.captionUpdatedAt };
+        } else if (request.method === 'POST' && ['connect', 'publish', 'schedule-update', 'schedule-delete', 'published-hide', 'caption'].includes(action)) {
           const body = JSON.parse((await readBody(request, 32_000, '게시 요청 내용을 확인해 주세요.')).toString('utf8'));
           if (!body || typeof body !== 'object') throw new Error('SNS 요청 내용을 확인해 주세요.');
           if (action === 'connect') result = { connected: true, accounts: await publisher.connect(body.key) };
-          else {
+          else if (action === 'published-hide') {
+            await publisher.hidePublished(body.id);
+            result = { id: body.id };
+          }
+          else if (action === 'schedule-update' || action === 'schedule-delete') {
+            await publisher.manageSchedule(body, action === 'schedule-delete');
+            result = { id: body.id };
+          } else if (action === 'caption') {
+            if (!uploadIdPattern.test(body.key ?? '')) throw new Error('직접 추가한 MP4를 선택해 주세요.');
+            result = await captions.create(await snsSource(body.key));
+          } else {
             const id = await publisher.enqueue(body, async (key, filename) => {
-              const data = await load();
-              if (!data || key !== data.project.key) throw new Error('현재 영상편집 프로젝트를 다시 확인해 주세요.');
-              const video = await snsVideo(data);
-              if (filename !== path.basename(video.file)) throw new Error('현재 선택한 최종 MP4를 다시 확인해 주세요.');
+              const video = await snsSource(uploadIdPattern.test(key) ? key : null);
+              if (!video || video.key !== key || video.filename !== filename) {
+                throw new Error('게시할 MP4를 다시 선택해 주세요.');
+              }
               return video;
             });
             result = { id };
@@ -343,13 +424,14 @@ function miniEditor(workspace, directory) {
         response.end(JSON.stringify(result));
         return;
       }
-      const data = await load();
-      if (request.method === 'GET' && sns && data) {
-        const video = await snsVideo(data);
-        const filename = path.basename(video.file);
+      if (request.method === 'GET' && (url === '/mini/sns' || url === '/mini/sns/video')) {
+        const query = address.searchParams;
+        const uploadKey = query.get('upload');
+        const video = await snsSource(uploadKey);
+        if (!video) { response.writeHead(404).end(); return; }
+        const { filename } = video;
         if (url === '/mini/sns/video') {
-          const query = new URL(request.url, origin).searchParams;
-          if (query.get('file') !== filename || query.get('project') !== data.project.key) {
+          if (query.get('file') !== filename || query.get('project') !== video.key) {
             response.writeHead(409).end();
             return;
           }
@@ -360,10 +442,11 @@ function miniEditor(workspace, directory) {
         }
         const { size } = await fs.stat(video.file);
         response.setHeader('Content-Type', 'application/json; charset=utf-8');
-        response.end(JSON.stringify({ key: data.project.key, filename, path: video.file, duration: video.duration, size,
-          exported: video.exported, caption: await snsCaption(data) }));
+        response.end(JSON.stringify({ key: video.key, filename, path: video.file, duration: video.duration, size,
+          exported: video.exported, caption: video.caption, uploaded: video.uploaded === true }));
         return;
       }
+      const data = await load();
       if (request.method === 'POST' && url === '/mini/image-upload' && data) {
         const bytes = await readBody(request, maxImageBytes, '이미지는 20MB 이하로 추가해 주세요.');
         const id = await saveStickerImage(bytes);
