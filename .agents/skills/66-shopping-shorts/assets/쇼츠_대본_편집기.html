@@ -303,12 +303,23 @@
       width: min(100%, max(112px, calc((100dvh - 195px) * .5625)));
       min-width: 0;
       margin-inline: auto;
+      padding: 10px;
+      border: 1px solid #d5e0eb;
+      border-radius: 12px;
+      background: #f6f9fc;
     }
     .mini canvas { display: block; width: 100%; aspect-ratio: 9 / 16; background: #111827; border-radius: 10px; }
     #mini-canvas { touch-action: pinch-zoom; }
-    .mini-workspace { min-width: 0; }
-    .mini-block { padding: 14px 0; border-top: 1px solid #dce5ef; }
-    .mini-block h3 { margin-top: 0; }
+    .mini-workspace { display: grid; gap: 12px; min-width: 0; }
+    .mini-block { min-width: 0; padding: 12px 14px; border: 1px solid #d5e0eb; border-radius: 10px; }
+    .mini-block h3, .mini-effect-panel summary { margin: 0 0 8px; font-size: 16px; font-weight: 700; }
+    .mini-timeline { background: #f5f8fc; }
+    .mini-effect-panel { border-inline-start: 4px solid #c58141; }
+    .mini-effect-panel summary { margin: 0; cursor: pointer; }
+    .mini-effect-panel summary::marker { color: #874919; }
+    .mini-effect-panel[open] summary { margin-bottom: 8px; }
+    .mini-text-block { border-inline-start: 4px solid #527496; }
+    .mini-sticker-block { border-inline-start: 4px solid #8168a1; }
     .mini-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
     .mini-align, .mini-text-actions { display: flex; gap: 6px; }
     .mini-preview .mini-object-controls, .mini-preview .mini-output { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
@@ -325,6 +336,20 @@
     .mini-align { padding: 4px; border-radius: 8px; background: #f3f6fa; }
     .mini-align button { flex: 1; }
     .mini-action-group { display: flex; gap: 4px; }
+    .mini-volume-controls {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(164px, 100%), 1fr));
+      gap: 6px 12px;
+      max-width: 730px;
+      padding: 8px 12px;
+      margin: 8px 0;
+      border: 1px solid #c7dbed;
+      border-radius: 8px;
+      background: #f2f7fc;
+    }
+    .mini-volume-controls label { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+    .mini-volume-controls input[type="range"] { grid-column: 1 / -1; padding: 0; border: 0; accent-color: #32669a; }
+    .mini-volume-controls output { color: #475a70; font-weight: 400; }
     .mini-toolbar { gap: 8px 12px; }
     .mini h3 { margin: 14px 0 6px; font-size: 15px; }
     .mini-time { font-variant-numeric: tabular-nums; }
@@ -343,11 +368,14 @@
     .mini-clip { position: absolute; top: 3px; height: 33px; min-width: 1px; touch-action: none; user-select: none; }
     .mini-clip button { position: relative; display: block; width: 100%; min-width: 0; min-height: 0; height: 100%; padding: 2px 8px; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: #e0eeff; border-radius: 5px; cursor: grab; }
     .mini-lane[data-track="audio"] .mini-clip button { background: #d3f0e7; }
+    .mini-lane[data-track="effect"] .mini-clip { min-width: 12px; }
+    .mini-lane[data-track="effect"] .mini-clip button { background: #ffe2c7; border-color: #c38a57; }
     .mini-lane[data-track="caption"] .mini-clip button { background: #fff1cf; }
     .mini-lane[data-track="sticker"] .mini-clip button { background: #ede5ff; }
     .mini-lane[data-track="caption"] .mini-clip button[aria-pressed="true"] { background: #755017; border-color: #755017; color: #fff; }
     .mini-clip button[aria-pressed="true"] { background: #17365d; border-color: #17365d; color: #fff; }
     .mini-lane[data-track="audio"] .mini-clip button[aria-pressed="true"] { background: #176454; border-color: #176454; color: #fff; }
+    .mini-lane[data-track="effect"] .mini-clip button[aria-pressed="true"] { background: #874919; border-color: #874919; color: #fff; }
     .mini-lane[data-track="sticker"] .mini-clip button[aria-pressed="true"] { background: #5c3a8c; border-color: #5c3a8c; color: #fff; }
     .mini-grip { position: absolute; z-index: 1; top: 1px; bottom: 1px; width: min(28%, 9px); cursor: ew-resize; }
     .mini-grip::after { content: ""; position: absolute; inset: 8px 2px; border-inline-start: 1px solid currentColor; opacity: .68; }
@@ -371,6 +399,31 @@
     .mini-sticker-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
     .mini-layer-actions { display: flex; flex-wrap: wrap; gap: 5px; margin-inline-start: auto; }
     .mini-sticker-controls { max-width: 450px; }
+    .mini-effect-tip { margin: 6px 0; }
+    .mini-effect-catalog {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px 12px;
+      max-height: 210px;
+      overflow: auto;
+      scrollbar-gutter: stable;
+      list-style: none;
+      margin: 6px 0 12px;
+      padding: 5px;
+      border: 1px solid #d9e1eb;
+      border-radius: 8px;
+      background: #f7faff;
+    }
+    .mini-effect-catalog li { display: grid; grid-template-columns: minmax(0, 1fr) 44px; gap: 5px; }
+    .mini-effect-catalog button { min-height: 44px; padding-inline: 9px; font-size: 13px; }
+    .mini-effect-catalog .mini-effect-name { text-align: left; overflow-wrap: anywhere; }
+    .mini-effect-catalog .mini-effect-preview { display: grid; place-items: center; padding: 0; color: #244f7b; }
+    .mini-effect-preview::before {
+      content: "";
+      border-block: 6px solid transparent;
+      border-inline-start: 9px solid currentColor;
+      margin-inline-start: 2px;
+    }
     .mini-used-colors { margin-top: 6px; }
     .mini-used-colors button { width: 28px; min-height: 28px; padding: 0; border: 1px solid #8295aa; border-radius: 5px; }
     .mini-used-colors button[aria-pressed="true"] { outline: 2px solid #17365d; outline-offset: 1px; }
@@ -389,9 +442,8 @@
         justify-content: center;
         gap: 12px;
         width: 100%;
-        padding-block: 8px;
-        background: #fff;
-        border-bottom: 1px solid #dce5ef;
+        margin-bottom: 12px;
+        padding: 8px;
       }
       #mini-canvas { width: min(30vw, 13dvh); }
       .mini-preview .mini-controls { margin: 0; }
@@ -514,18 +566,8 @@
         </div>
       </div>
       <div class="mini-workspace">
-        <h3>타임라인</h3>
-        <div class="mini-lanes">
-          <div class="mini-track-row"><span class="mini-track-name">시간</span><div class="mini-ruler" id="mini-ruler" aria-label="타임라인 시간 눈금"></div></div>
-          <div class="mini-track-row"><span class="mini-track-name">영상</span><div class="mini-lane" id="mini-video-track" aria-label="영상 컷 타임라인"></div></div>
-          <div class="mini-track-row"><span class="mini-track-name">오디오</span><div class="mini-lane" id="mini-audio-track" data-track="audio" aria-label="오디오 타임라인"></div></div>
-          <div class="mini-track-row"><span class="mini-track-name">자막</span><div class="mini-lane" id="mini-caption-track" data-track="caption" aria-label="자막 타임라인"></div></div>
-          <div class="mini-track-row"><span class="mini-track-name">스티커</span><div class="mini-lane" id="mini-sticker-track" data-track="sticker" aria-label="스티커 타임라인"></div></div>
-          <div class="mini-head-layer"><div id="mini-playhead" class="mini-playhead" role="slider" tabindex="0"
-            aria-label="재생 위치" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0"></div></div>
-        </div>
-        <div class="mini-caption-inline" id="mini-caption-inline" hidden><label for="mini-caption-edit">선택한 자막 문구</label><textarea id="mini-caption-edit" rows="2" maxlength="400"></textarea></div>
-        <button type="button" id="mini-restore-audio" hidden>기존 음성 추가</button>
+        <section class="mini-block mini-timeline" aria-labelledby="mini-timeline-title">
+        <h3 id="mini-timeline-title">타임라인</h3>
         <p class="mini-keys"><kbd>Space</kbd> 재생·일시정지 · <kbd>C</kbd> 나누기 · <kbd>Delete</kbd> 삭제 · <kbd>Q</kbd> 앞 자르기 · <kbd>W</kbd> 뒤 자르기</p>
         <div class="mini-controls mini-toolbar">
           <button type="button" class="mini-icon-button" id="mini-link-tracks" aria-pressed="true" aria-label="트랙 연결 켜짐" title="트랙 연결 켜짐">
@@ -536,14 +578,45 @@
             <button type="button" class="mini-icon-button" id="mini-redo" aria-label="다시 적용" title="다시 적용 (Ctrl+Shift+Z)" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 14 5-5-5-5m5 5H10a5 5 0 1 0 0 10h3"/></svg></button>
           </div>
           <button type="button" class="mini-icon-button primary" id="mini-save" aria-label="편집 저장" title="편집 저장"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h12l4 4v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm2 0v6h10V3M7 21v-8h10v8"/></svg></button>
+          <button type="button" class="mini-icon-button" id="mini-volume" aria-label="볼륨" title="볼륨"
+            aria-expanded="false" aria-controls="mini-volume-controls">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4zM16 9a4 4 0 0 1 0 6m2-8a7 7 0 0 1 0 10"/></svg>
+          </button>
+          <button type="button" class="mini-icon-button" id="mini-remove-effect" aria-label="선택한 효과음 삭제"
+            title="선택한 효과음 삭제" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13"/></svg>
+          </button>
           <span id="mini-status" class="status" role="status"></span>
         </div>
-        <section class="mini-block">
+        <div id="mini-volume-controls" class="mini-volume-controls" role="group" aria-label="볼륨 조절" hidden>
+          <label>오디오 <output>100%</output><input type="range" aria-label="오디오 볼륨" data-gain="voice" min="0" max="100" value="100"></label>
+          <label>효과음 <output>100%</output><input type="range" aria-label="효과음 볼륨" data-gain="effects" min="0" max="200" value="100"></label>
+        </div>
+        <div class="mini-lanes">
+          <div class="mini-track-row"><span class="mini-track-name">시간</span><div class="mini-ruler" id="mini-ruler" aria-label="타임라인 시간 눈금"></div></div>
+          <div class="mini-track-row"><span class="mini-track-name">영상</span><div class="mini-lane" id="mini-video-track" aria-label="영상 컷 타임라인"></div></div>
+          <div class="mini-track-row"><span class="mini-track-name">오디오</span><div class="mini-lane" id="mini-audio-track" data-track="audio" aria-label="오디오 타임라인"></div></div>
+          <div class="mini-track-row"><span class="mini-track-name">자막</span><div class="mini-lane" id="mini-caption-track" data-track="caption" aria-label="자막 타임라인"></div></div>
+          <div class="mini-track-row"><span class="mini-track-name">효과음</span><div class="mini-lane" id="mini-effect-track" data-track="effect" aria-label="효과음 타임라인"></div></div>
+          <div class="mini-track-row"><span class="mini-track-name">스티커</span><div class="mini-lane" id="mini-sticker-track" data-track="sticker" aria-label="스티커 타임라인"></div></div>
+          <div class="mini-head-layer"><div id="mini-playhead" class="mini-playhead" role="slider" tabindex="0"
+            aria-label="재생 위치" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0"></div></div>
+        </div>
+        <div class="mini-caption-inline" id="mini-caption-inline" hidden><label for="mini-caption-edit">선택한 자막 문구</label><textarea id="mini-caption-edit" rows="2" maxlength="400"></textarea></div>
+        <button type="button" id="mini-restore-audio" hidden>기존 음성 추가</button>
+        </section>
+        <details class="mini-block mini-effect-panel" id="mini-effect-panel">
+          <summary id="mini-effect-title">효과음</summary>
+          <p id="mini-effect-tip" class="sns-note mini-effect-tip" hidden>이름을 누르면 현재 재생 위치에 추가돼요.</p>
+          <ul id="mini-effect-catalog" class="mini-effect-catalog" role="list" aria-label="효과음 선택 목록" hidden></ul>
+          <p id="mini-effect-empty" class="sns-note" hidden>이 프로젝트에 추가할 효과음 파일이 없어요.</p>
+        </details>
+        <section class="mini-block mini-text-block">
         <h3>텍스트</h3>
         <div class="mini-controls"><label for="mini-text-select">편집할 글자</label><select id="mini-text-select"></select><div class="mini-text-actions"><button type="button" id="mini-add-text">텍스트 추가</button><button type="button" id="mini-remove-text">텍스트 삭제</button></div></div>
         <div id="mini-text-controls"></div>
         </section>
-        <section class="mini-block" aria-labelledby="mini-sticker-title">
+        <section class="mini-block mini-sticker-block" aria-labelledby="mini-sticker-title">
           <h3 id="mini-sticker-title">스티커</h3>
           <div class="mini-sticker-tools">
           <div id="mini-sticker-options" class="mini-sticker-options" role="group" aria-label="추가할 스티커">

@@ -11,6 +11,10 @@
   video.playsInline = true;
   video.preload = 'auto';
   const sound = new Audio();
+  const effectSample = new Audio();
+  const effectNodes = new WeakMap();
+  let effectContext;
+  let effectAssets = new Map(), effectPlayers = [];
   const durationOf = clip => clip.out - clip.in;
   const round = number => Number(number.toFixed(3));
   const position = time => Math.max(0, Math.min(total, time));
@@ -499,10 +503,22 @@
     const audio = edit.audio.find(item => time >= item.at && time < item.at + durationOf(item));
     if (audio && sound.readyState >= 1) {
       const audioTime = audio.in + time - audio.at;
-      sound.volume = audio.gain;
+      sound.volume = audio.gain * channelGain('voice');
       if (Math.abs(sound.currentTime - audioTime) > (force ? .008 : .18)) sound.currentTime = audioTime;
       if (playing && sound.paused) sound.play().catch(() => {});
     } else sound.pause();
+    for (const [index, clip] of (edit.effects ?? []).entries()) {
+      const player = effectPlayers[index]?.player;
+      if (!player) continue;
+      const offset = time - clip.at;
+      if (!playing || offset < 0 || offset >= player.duration || player.readyState < 1) {
+        player.pause();
+        continue;
+      }
+      setEffectVolume(player, clip.gain * channelGain('effects'));
+      if (player.paused || Math.abs(player.currentTime - offset) > (force ? .008 : .14)) player.currentTime = offset;
+      if (player.paused) player.play().catch(() => {});
+    }
     updatePlayhead();
     if (!video.seeking) paint();
   }
@@ -593,6 +609,8 @@
     cancelAnimationFrame(frame);
     video.pause();
     sound.pause();
+    effectSample.pause();
+    for (const effect of effectPlayers) effect?.player.pause();
     get('play').textContent = '재생';
   }
 
@@ -607,6 +625,8 @@
   function togglePlayback() {
     if (playing) { pause(); return; }
     if (current >= total) current = 0;
+    effectSample.pause();
+    if (effectPlayers.some(Boolean)) resumeEffectAudio();
     playing = true;
     stamp = performance.now();
     get('play').textContent = '일시정지';
@@ -672,11 +692,15 @@
     return round(choices.sort((a, b) => Math.abs(a - wanted) - Math.abs(b - wanted))[0] ?? clip.at);
   }
 
-  const clipStart = (track, clip) => track === 'audio' ? clip.at : (clip.start ?? 0);
-  const clipEnd = (track, clip) => track === 'audio' ? round(clip.at + durationOf(clip)) : (clip.end ?? total);
+  const effectLength = clip => effectAssets.get(clip.id)?.duration ?? .25;
+  const effectMaxStart = () => Math.max(0, round(total - 1 / 30));
+  const clipStart = (track, clip) => track === 'audio' || track === 'effect' ? clip.at : (clip.start ?? 0);
+  const clipEnd = (track, clip) => track === 'effect' ? round(clip.at + effectLength(clip)) :
+    track === 'audio' ? round(clip.at + durationOf(clip)) : (clip.end ?? total);
   const timedClips = track => track === 'audio' ? edit.audio :
+    track === 'effect' ? (edit.effects ?? []) :
     track === 'sticker' ? (edit.stickers ?? []) : edit.texts.filter(item => !item.persistent);
-  const stackedTrack = track => track === 'caption' || track === 'sticker';
+  const stackedTrack = track => track === 'caption' || track === 'sticker' || track === 'effect';
 
   function snapPosition(wanted, targets, tolerance, low, high) {
     const value = Math.max(low, Math.min(high, wanted));
@@ -743,7 +767,14 @@
           get('status').textContent = '';
         }
         const delta = distance / bounds.width * total;
-        if (stackedTrack(track)) {
+        if (track === 'effect') {
+          const snapped = snapPosition(from + delta, [0, ...cuts.map(cut => cut.start), ...edges], tolerance, 0, effectMaxStart());
+          result = snapped.value;
+          mark(snapped.snap);
+          wrapper.style.left = percent(result);
+          wrapper.style.width = percent(Math.min(effectLength(clip), total - result));
+          showStatus('효과음 위치 ' + result.toFixed(2) + '초');
+        } else if (stackedTrack(track)) {
           let start = clipStart(track, clip);
           let end = clipEnd(track, clip);
           if (track === 'sticker') end = Math.min(end, total);
@@ -825,7 +856,12 @@
           return;
         }
         if (next.type === 'pointercancel') { refreshClips(); return; }
-        if (track === 'caption') {
+        if (track === 'effect') {
+          change(() => { clip.at = result; });
+          selectClip(track, index, result, true);
+          showStatus('효과음 위치를 ' + result.toFixed(2) + '초로 옮겼어요.');
+          return;
+        } else if (track === 'caption') {
           change(() => Object.assign(edit.texts[index], result));
           selectClip(track, index, current);
         } else if (track === 'sticker') {
@@ -910,7 +946,7 @@
       tile.append(name);
       tile.setAttribute('aria-pressed', String(isSelected));
       wrapper.append(tile);
-      for (const side of ['in', 'out']) {
+      for (const side of track === 'effect' ? [] : ['in', 'out']) {
         const grip = document.createElement('span');
         grip.className = 'mini-grip';
         grip.dataset.side = side;
@@ -937,6 +973,12 @@
       label: '음성 ' + (index + 1) })), interactive);
   }
 
+  function renderEffectLane() {
+    renderLane('effect', (edit.effects ?? []).map((clip, index) => ({
+      clip, index, from: clip.at, duration: effectLength(clip), label: effectAssets.get(clip.id)?.label ?? clip.id,
+    })).sort((a, b) => a.from - b.from));
+  }
+
   function stickerLabel(item, index) {
     return item.shape === 'image' ? item.label : stickerLabels[item.shape] + ' 스티커 ' + (index + 1);
   }
@@ -960,11 +1002,12 @@
     renderLane('video', cuts.map((clip, index) => ({ clip, index, from: clip.start, duration: durationOf(clip),
       label: sources.get(clip.id).label })));
     renderAudioLane(edit.audio);
+    renderEffectLane();
     renderCaptionLane(edit.texts);
     renderStickerLane();
   }
 
-  for (const type of ['video', 'audio', 'caption', 'sticker']) {
+  for (const type of ['video', 'audio', 'effect', 'caption', 'sticker']) {
     const lane = get(type + '-track');
     lane.addEventListener('pointerdown', event => {
       if (!edit || event.target !== lane || event.button !== 0) return;
@@ -975,11 +1018,22 @@
     });
   }
 
-  function selectClip(track, index, time, focusCaption = false) {
+  function selectClip(track, index, time, focusSelection = false) {
+    if (track === 'effect') {
+      const clip = edit.effects?.[index];
+      if (!clip) return;
+      pause();
+      selected = { track, index };
+      previewKind = null;
+      refreshClips(clip.at);
+      renderObjectControls();
+      if (focusSelection) get('effect-track').querySelector('[data-index="' + index + '"] button')?.focus({ preventScroll: true });
+      return;
+    }
     if (track === 'sticker') {
       pause();
       selectPreviewObject('sticker', index, time);
-      if (focusCaption) get('playhead').focus({ preventScroll: true });
+      if (focusSelection) get('playhead').focus({ preventScroll: true });
       return;
     }
     selected = { track, index };
@@ -989,12 +1043,15 @@
     refreshClips(time);
     if (track === 'caption') {
       renderTextControls();
-      if (focusCaption) get('caption-edit').focus({ preventScroll: true });
+      if (focusSelection) get('caption-edit').focus({ preventScroll: true });
     } else renderObjectControls();
   }
 
   function refreshClips(time = current) {
     renderLanes();
+    syncEffectPlayers();
+    renderVolumeControls();
+    get('remove-effect').hidden = selected.track !== 'effect';
     const linked = edit.linkTracks !== false;
     const linkButton = get('link-tracks');
     const linkLabel = linked ? '트랙 연결 켜짐' : '트랙 연결 꺼짐';
@@ -1006,6 +1063,148 @@
     get('caption-inline').hidden = !caption;
     if (caption) get('caption-edit').value = caption.text;
     seek(time);
+  }
+
+  function channelGain(channel) {
+    return edit.mixer?.[channel] ?? 1;
+  }
+
+  function resumeEffectAudio() {
+    const AudioEngine = window.AudioContext ?? window.webkitAudioContext;
+    if (!AudioEngine) return;
+    effectContext ??= new AudioEngine();
+    if (effectContext.state === 'suspended') effectContext.resume().catch(() => {});
+  }
+
+  function setEffectVolume(player, value) {
+    if (!effectContext) {
+      player.volume = Math.min(1, value);
+      return;
+    }
+    let nodes = effectNodes.get(player);
+    if (!nodes) {
+      const source = effectContext.createMediaElementSource(player);
+      const gain = effectContext.createGain();
+      source.connect(gain);
+      gain.connect(effectContext.destination);
+      nodes = { source, gain };
+      effectNodes.set(player, nodes);
+    }
+    player.volume = 1;
+    nodes.gain.gain.value = value;
+  }
+
+  const gainInputs = [...get('volume-controls').querySelectorAll('input[data-gain]')];
+  function renderVolumeControls() {
+    for (const field of gainInputs) {
+      field.value = Math.round(channelGain(field.dataset.gain) * 100);
+      field.parentElement.querySelector('output').textContent = field.value + '%';
+    }
+  }
+
+  get('volume').addEventListener('click', () => {
+    const panel = get('volume-controls');
+    panel.hidden = !panel.hidden;
+    get('volume').setAttribute('aria-expanded', String(!panel.hidden));
+    if (!panel.hidden) renderVolumeControls();
+  });
+
+  for (const field of gainInputs) {
+    field.addEventListener('input', () => {
+      const key = field.dataset.gain;
+      const value = field.valueAsNumber / 100;
+      change(() => { (edit.mixer ??= {})[key] = value; }, 'volume-' + key);
+      field.parentElement.querySelector('output').textContent = field.value + '%';
+      setEffectVolume(effectSample, .46 * channelGain('effects'));
+      sync();
+    });
+  }
+
+  function renderEffectCatalog() {
+    const items = [...effectAssets.values()].map(effect => {
+      const row = document.createElement('li');
+      const name = button(effect.label, () => addEffect(effect));
+      const preview = button('', () => listenEffect(effect));
+      name.className = 'mini-effect-name';
+      name.title = '현재 재생 위치에 추가';
+      preview.className = 'mini-effect-preview';
+      preview.title = '미리 듣기';
+      preview.setAttribute('aria-label', effect.label + ' 미리 듣기');
+      row.append(name, preview);
+      return row;
+    });
+    get('effect-catalog').replaceChildren(...items);
+    get('effect-catalog').hidden = get('effect-tip').hidden = !items.length;
+    get('effect-empty').hidden = Boolean(items.length);
+  }
+
+  function syncEffectPlayers() {
+    const clips = edit.effects ?? [];
+    const previous = effectPlayers;
+    effectPlayers = clips.map((clip, index) => {
+      const asset = effectAssets.get(clip.id);
+      if (!asset) return null;
+      if (previous[index]?.id === clip.id) return previous[index];
+      const player = new Audio(asset.url);
+      player.preload = 'auto';
+      return { id: clip.id, player };
+    });
+    for (const [index, old] of previous.entries()) {
+      if (!old || old === effectPlayers[index]) continue;
+      old.player.pause();
+      const nodes = effectNodes.get(old.player);
+      if (nodes) {
+        nodes.source.disconnect();
+        nodes.gain.disconnect();
+        effectNodes.delete(old.player);
+      }
+    }
+  }
+
+  function removeEffect(index) {
+    if (!edit.effects?.[index]) return;
+    pause();
+    change(() => edit.effects.splice(index, 1));
+    if (selected.track === 'effect' && selected.index === index) selected = { track: 'video', index: 0 };
+    else if (selected.track === 'effect' && selected.index > index) selected.index--;
+    refreshClips();
+    showStatus('선택한 효과음을 삭제했어요.');
+  }
+
+  get('remove-effect').addEventListener('click', () => {
+    if (selected.track === 'effect') {
+      removeEffect(selected.index);
+      get('playhead').focus({ preventScroll: true });
+    }
+  });
+
+  function listenEffect(effect) {
+    pause();
+    resumeEffectAudio();
+    effectSample.src = effect.url;
+    setEffectVolume(effectSample, .46 * channelGain('effects'));
+    effectSample.play().catch(error => {
+      if (error.name !== 'AbortError') showStatus('효과음을 재생하지 못했어요.');
+    });
+  }
+
+  get('effect-panel').addEventListener('toggle', event => {
+    if (!event.currentTarget.open) effectSample.pause();
+  });
+
+  function addEffect(effect) {
+    if ((edit.effects?.length ?? 0) >= 24) {
+      showStatus('효과음은 최대 24개까지 추가할 수 있어요.');
+      return;
+    }
+    pause();
+    if (current >= total) {
+      showStatus('영상이 끝나기 전 위치를 선택해 주세요.');
+      return;
+    }
+    change(() => { (edit.effects ??= []).push({ id: effect.id, at: round(current), gain: .46 }); });
+    selectClip('effect', edit.effects.length - 1, current);
+    showStatus(effect.label + ' 효과음을 ' + current.toFixed(2) + '초에 추가했어요.');
   }
 
   get('link-tracks').addEventListener('click', () => {
@@ -1072,6 +1271,7 @@
   }
 
   function removeSelected() {
+    if (selected.track === 'effect') { removeEffect(selected.index); return; }
     if (selected.track === 'caption') { removeText(selected.index); return; }
     if (selected.track === 'sticker') {
       removeSticker(selected.index);
@@ -1229,6 +1429,10 @@
 
   function editAtPlayhead(operation) {
     const kind = selected.track;
+    if (kind === 'effect') {
+      showStatus('효과음 블록을 끌어서 위치를 바꿀 수 있어요.');
+      return;
+    }
     if (kind === 'sticker') {
       showStatus('스티커 클립의 양끝을 끌어 표시 시간을 조절해 주세요.');
       return;
@@ -1241,7 +1445,7 @@
     const inside = index => Boolean(track[index]) && !track[index].persistent &&
       current >= startOf(index) + .08 && current <= endOf(index) - .08;
     const index = inside(selected.index) ? selected.index : track.findIndex((_, i) => inside(i));
-    if (!inside(index)) { showStatus('클립 안쪽으로 재생 위치를 옮겨 주세요.'); return; }
+    if (!inside(index)) { showStatus(''); return; }
     const clip = track[index];
     const start = startOf(index);
     const offset = round(current - start);
@@ -1819,6 +2023,12 @@
       ]);
       if (serial !== generation) return;
       ({ project, edit } = data);
+      if (edit.mixer?.master !== undefined) {
+        const { master, voice = 1, effects = 1 } = edit.mixer;
+        edit.mixer = { voice: voice * master, effects: effects * master };
+      }
+      effectAssets = new Map((project.effects ?? []).map(effect => [effect.id, effect]));
+      renderEffectCatalog();
       window.snsPublish?.refresh(project.key);
       graphics = new Map(layers);
       stickerImages = new Map(images);

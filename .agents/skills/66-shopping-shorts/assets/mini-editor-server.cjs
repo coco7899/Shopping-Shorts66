@@ -19,6 +19,7 @@ const within = (root, file) => {
 };
 const seconds = value => Number((value / 1000).toFixed(3));
 const imageId = /^[a-f0-9]{64}$/;
+const effectId = /^sfx-\d{2}$/;
 const maxImageBytes = 20 * 1024 * 1024;
 const uploadIdPattern = /^upload-[a-f0-9-]{36}$/;
 
@@ -103,6 +104,16 @@ function validate(edit, project) {
       sorted[index - 1].at + sorted[index - 1].out - sorted[index - 1].in > clip.at + 0.0005)) {
     throw new Error('음성 클립이 겹치지 않게 배치해 주세요.');
   }
+  if (edit.effects !== undefined && (!Array.isArray(edit.effects) || edit.effects.length > 24 ||
+      edit.effects.some(clip => !clip || typeof clip.id !== 'string' || !effectId.test(clip.id) ||
+        !inRange(clip.at, 0, 120) || !inRange(clip.gain, 0, 1)))) {
+    throw new Error('효과음의 타이밍이나 볼륨을 확인해 주세요.');
+  }
+  if (edit.mixer !== undefined && (!edit.mixer || typeof edit.mixer !== 'object' || Array.isArray(edit.mixer) ||
+      Object.entries(edit.mixer).some(([channel, level]) =>
+        !['master', 'voice', 'effects'].includes(channel) || !inRange(level, 0, channel === 'effects' ? 2 : 1)))) {
+    throw new Error('전체 또는 레이어 볼륨을 확인해 주세요.');
+  }
 }
 
 async function serveFile(request, response, file, type) {
@@ -129,11 +140,30 @@ function miniEditor(workspace, directory) {
   const exportFolder = path.join(directory, '편집결과');
   const exportRecord = path.join(directory, 'sns-export.json');
   const uploadFolder = path.join(directory, 'sns-uploads');
+  const effectFolder = path.join(workspace, '효과음');
   const imageFolder = path.join(directory, 'mini-images');
   const runtime = editorRuntime(workspace);
   const captions = uploadedCaptions(uploadFolder, runtime.ffmpeg);
   const publisher = snsBackground(directory, path.join(sessionRoot(workspace), '.sns-connection.json'));
   let exporting = false;
+
+  async function effectFile(id) {
+    const file = await fs.realpath(path.join(effectFolder, id + '.mp3'));
+    if (!within(effectFolder, file)) throw new Error('효과음 파일 경로를 확인해 주세요.');
+    return file;
+  }
+
+  async function effectLibrary() {
+    const entries = await readJson(path.join(effectFolder, '목록.json')).catch(error => {
+      if (error.code === 'ENOENT') return [];
+      throw error;
+    });
+    if (!Array.isArray(entries)) return [];
+    const valid = entries.filter(item => item && typeof item.id === 'string' && effectId.test(item.id) &&
+      typeof item.label === 'string' && item.label.length <= 80 && Number.isFinite(item.duration) &&
+      item.duration > 0 && item.duration <= 30);
+    return valid.map(({ id, label, duration }) => ({ id, label, duration, url: '/mini/effect/' + id }));
+  }
 
   async function stickerImageFile(id) {
     const file = await fs.realpath(path.join(imageFolder, id + '.png'));
@@ -358,6 +388,11 @@ function miniEditor(workspace, directory) {
       if (request.method === 'GET' && url === '/mini/editor.js') {
         return await serveFile(request, response, path.join(__dirname, 'mini-editor.js'), 'text/javascript; charset=utf-8');
       }
+      const effect = /^\/mini\/effect\/(sfx-\d{2})$/.exec(url);
+      if (request.method === 'GET' && effect) {
+        const file = await effectFile(effect[1]);
+        return await serveFile(request, response, file, 'audio/mpeg');
+      }
       if (request.method === 'GET' && url === '/mini/sns.js') {
         return await serveFile(request, response, path.join(__dirname, 'sns-publish.js'), 'text/javascript; charset=utf-8');
       }
@@ -461,6 +496,7 @@ function miniEditor(workspace, directory) {
       }
       if (request.method === 'GET' && url === '/mini/project') {
         response.setHeader('Content-Type', 'application/json; charset=utf-8');
+        if (data) data.project.effects = await effectLibrary();
         response.end(JSON.stringify(data ? { project: data.project, edit: data.edit } : null)); return;
       }
       if (request.method === 'GET' && url.startsWith('/mini/media/')) {
@@ -492,7 +528,10 @@ function miniEditor(workspace, directory) {
         const job = path.join(directory, 'mini-render-' + randomUUID() + '.json');
         try {
           await fs.mkdir(exportFolder, { recursive: true });
-          const files = Object.fromEntries([...data.assets].map(([id, source]) => [id, source.file]).concat(imageFiles));
+          const effectIds = new Set((edit.effects ?? []).map(clip => clip.id));
+          const effectFiles = await Promise.all([...effectIds].map(async id => [id, await effectFile(id)
+            .catch(() => { throw new Error('효과음 파일을 찾지 못했어요. 효과음 목록을 확인해 주세요.'); })]));
+          const files = Object.fromEntries([...data.assets].map(([id, source]) => [id, source.file]).concat(imageFiles, effectFiles));
           await fs.writeFile(job, JSON.stringify({ edit, files, graphics: data.project.graphics,
             videoTop: data.project.videoTop, output: path.join(exportFolder, filename),
             ffmpeg: runtime.ffmpeg }));

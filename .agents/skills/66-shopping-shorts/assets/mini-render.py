@@ -161,6 +161,12 @@ def render(job, scratch):
         input_index += 1
 
     audio_clips = [clip for clip in edit["audio"] if clip["at"] < duration]
+    effect_clips = [clip for clip in edit.get("effects", []) if clip["at"] < duration and clip["gain"] > 0]
+    mixer = edit.get("mixer", {})
+    master = mixer.get("master", 1)
+    voice_gain = mixer.get("voice", 1) * master
+    effect_gain = mixer.get("effects", 1) * master
+    audio_sources = ["[bed]"]
     filters.append(f"anullsrc=r=48000:cl=mono,atrim=duration={duration}[bed]")
     if audio_clips:
         command.extend(["-i", files["voice"]])
@@ -168,9 +174,22 @@ def render(job, scratch):
                        "".join(f"[src{i}]" for i in range(len(audio_clips))))
         for index, clip in enumerate(audio_clips):
             filters.append(f"[src{index}]atrim=start={clip['in']}:end={clip['out']},asetpts=PTS-STARTPTS,"
-                           f"volume={clip['gain']},aresample=48000,adelay={round(clip['at']*1000)}:all=1[a{index}]")
-        sources = "".join(f"[a{index}]" for index in range(len(audio_clips)))
-        filters.append(f"[bed]{sources}amix=inputs={len(audio_clips)+1}:duration=first:normalize=0[audio]")
+                           f"volume={clip['gain'] * voice_gain},aresample=48000,adelay={round(clip['at']*1000)}:all=1[a{index}]")
+            audio_sources.append(f"[a{index}]")
+        input_index += 1
+    effect_inputs = {}
+    for clip in effect_clips:
+        if clip["id"] not in effect_inputs:
+            effect_inputs[clip["id"]] = input_index
+            command.extend(["-i", files[clip["id"]]])
+            input_index += 1
+    for index, clip in enumerate(effect_clips):
+        filters.append(f"[{effect_inputs[clip['id']]}:a]asetpts=PTS-STARTPTS,volume={clip['gain'] * effect_gain},"
+                       f"aformat=sample_rates=48000:channel_layouts=mono,adelay={round(clip['at']*1000)}:all=1[sfx{index}]")
+        audio_sources.append(f"[sfx{index}]")
+    if len(audio_sources) > 1:
+        limiter = ",alimiter=limit=0.96:level=false:latency=true" if effect_clips else ""
+        filters.append(f"{''.join(audio_sources)}amix=inputs={len(audio_sources)}:duration=first:normalize=0{limiter}[audio]")
     else:
         filters.append("[bed]anull[audio]")
     target = Path(job["output"])
