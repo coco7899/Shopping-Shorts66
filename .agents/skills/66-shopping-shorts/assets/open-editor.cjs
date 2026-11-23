@@ -17,10 +17,30 @@ async function readWorkflow(directory) {
 
 async function startEditor(workspace, directory, port = 0) {
   const template = path.join(__dirname, '쇼츠_대본_편집기.html');
+  const sessions = sessionRoot(workspace);
+  const usageReceipt = sessions === path.join(workspace, '작업세션') ?
+    path.join(sessions, '.usage-notice-accepted') : null;
   const serveMini = miniEditor(workspace, directory);
   const serveProduction = draftProduction(workspace, directory, serveMini.load);
   let startingNewWork = false;
   const server = http.createServer(async (request, response) => {
+    if (request.method === 'POST' && request.url === '/usage-notice' && usageReceipt) {
+      const host = '127.0.0.1:' + server.address().port;
+      if (request.headers.host !== host || request.headers.origin !== 'http://' + host) {
+        response.writeHead(403).end();
+        return;
+      }
+      try {
+        await fs.mkdir(sessions, { recursive: true });
+        await fs.writeFile(usageReceipt, 'confirmed\n', { flag: 'wx' }).catch(error => {
+          if (error.code !== 'EEXIST') throw error;
+        });
+        response.writeHead(204).end();
+      } catch {
+        response.writeHead(500).end();
+      }
+      return;
+    }
     if (request.method === 'POST' && request.url === '/workflow/source') {
       const host = '127.0.0.1:' + server.address().port;
       if (request.headers.host !== host || request.headers.origin !== 'http://' + host ||
@@ -94,7 +114,12 @@ async function startEditor(workspace, directory, port = 0) {
     if (request.url === '/') {
       response.setHeader('Content-Type', 'text/html; charset=utf-8');
       try {
-        response.end(await fs.readFile(template));
+        const html = await fs.readFile(template, 'utf8');
+        const pending = usageReceipt && await fs.access(usageReceipt).then(() => false, error => {
+          if (error.code !== 'ENOENT') throw error;
+          return true;
+        });
+        response.end(pending ? html.replace('data-usage-notice="false"', 'data-usage-notice="true"') : html);
       } catch {
         response.writeHead(500).end();
       }

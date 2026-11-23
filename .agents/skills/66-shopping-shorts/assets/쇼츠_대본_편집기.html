@@ -275,7 +275,7 @@
     }
     .sns-trash-icon::before { width: 16px; top: -3px; border-top: 1.5px solid currentColor; }
     .sns-trash-icon::after { width: 5px; height: 3px; top: -6px; border: 1.5px solid currentColor; border-bottom: 0; border-radius: 2px 2px 0 0; }
-    .sns-history-dialog {
+    .sns-history-dialog, .usage-notice {
       box-sizing: border-box;
       width: min(480px, calc(100% - 32px));
       padding: 18px;
@@ -284,7 +284,8 @@
       color: #172d49;
       overflow-wrap: anywhere;
     }
-    .sns-history-dialog h3 { margin-top: 0; }
+    .sns-history-dialog h3, .usage-notice h2 { margin-top: 0; }
+    .usage-notice::backdrop { background: rgb(17 24 39 / 55%); }
     .sns-history-dialog video { display: block; max-width: 100%; max-height: 34vh; margin: 0 auto; }
     .sns-history-dialog #sns-view-caption { white-space: pre-wrap; }
     @media (max-width: 680px) {
@@ -488,6 +489,13 @@
   </style>
 </head>
 <body>
+<dialog id="usage-notice" class="usage-notice" data-usage-notice="false"
+  aria-labelledby="usage-notice-title" aria-describedby="usage-notice-description">
+  <h2 id="usage-notice-title">LALA 쇼핑쇼츠 사용 안내</h2>
+  <p id="usage-notice-description">제작자가 사용을 허용한 분께 제공되는 편집기입니다. 제작자의 사전 허락 없이 사용하거나 복제, 재배포, 판매할 수 없습니다.</p>
+  <button type="button" class="primary" id="usage-notice-confirm">확인했어요</button>
+  <p class="status" id="usage-notice-status" role="status" hidden></p>
+</dialog>
 <main>
   <h1 class="page-title">LALA쇼핑쇼츠제작</h1>
   <section class="panel workflow" aria-labelledby="workflow-title">
@@ -840,6 +848,28 @@
   let refreshId = 0;
   let submitting = false;
   let choosingSource = false;
+
+  const usageNotice = get('usage-notice');
+  if (usageNotice.dataset.usageNotice === 'true') {
+    usageNotice.showModal();
+    usageNotice.addEventListener('cancel', event => event.preventDefault());
+    const confirm = get('usage-notice-confirm');
+    const noticeStatus = get('usage-notice-status');
+    confirm.addEventListener('click', async () => {
+      confirm.disabled = true;
+      noticeStatus.hidden = true;
+      try {
+        const response = await fetch('/usage-notice', { method: 'POST' });
+        if (!response.ok) throw new Error('사용 안내 확인을 저장하지 못했어요.');
+        usageNotice.close();
+      } catch {
+        noticeStatus.textContent = '확인을 저장하지 못했어요. 잠시 뒤 다시 눌러 주세요.';
+        noticeStatus.hidden = false;
+      } finally {
+        confirm.disabled = false;
+      }
+    });
+  }
 
   form.addEventListener('submit', event => event.preventDefault());
   function toggleScript(open) {
