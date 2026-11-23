@@ -312,12 +312,13 @@
     #mini-canvas { touch-action: pinch-zoom; }
     .mini-workspace { display: grid; gap: 12px; min-width: 0; }
     .mini-block { min-width: 0; padding: 12px 14px; border: 1px solid #d5e0eb; border-radius: 10px; }
-    .mini-block h3, .mini-effect-panel summary { margin: 0 0 8px; font-size: 16px; font-weight: 700; }
+    .mini-block h3, .mini-block > summary { margin: 0 0 8px; font-size: 16px; font-weight: 700; }
     .mini-timeline { background: #f5f8fc; }
     .mini-effect-panel { border-inline-start: 4px solid #c58141; }
-    .mini-effect-panel summary { margin: 0; cursor: pointer; }
-    .mini-effect-panel summary::marker { color: #874919; }
-    .mini-effect-panel[open] summary { margin-bottom: 8px; }
+    .mini-caption-panel { border-inline-start: 4px solid #c58141; }
+    .mini-block > summary { margin: 0; cursor: pointer; }
+    .mini-block > summary::marker { color: #874919; }
+    .mini-block[open] > summary { margin-bottom: 8px; }
     .mini-text-block { border-inline-start: 4px solid #527496; }
     .mini-sticker-block { border-inline-start: 4px solid #8168a1; }
     .mini-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
@@ -432,6 +433,13 @@
     .mini-keys kbd { padding: 1px 4px; border: 1px solid #c9d6e5; border-radius: 4px; background: #f5f8fb; font: inherit; }
     .mini-caption-inline { margin: 0 0 12px; padding: 10px; border: 1px solid #e8d4a8; border-radius: 8px; background: #fff9ed; }
     .mini-caption-inline textarea { min-height: 52px; }
+    .mini-caption-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+    .mini-caption-item { min-width: 0; }
+    .mini-caption-item textarea { box-sizing: border-box; width: 100%; min-height: 34px; padding: 5px 10px; line-height: 1.4; }
+    @supports (field-sizing: content) {
+      .mini-caption-item textarea { field-sizing: content; resize: none; overflow: hidden; }
+    }
+    .mini-caption-item[aria-current="true"] textarea { border-color: #a97732; }
     @media (max-width:760px) {
       .mini-layout:not([hidden]) { display: block; }
       .mini-preview {
@@ -610,6 +618,11 @@
           <p id="mini-effect-tip" class="sns-note mini-effect-tip" hidden>이름을 누르면 현재 재생 위치에 추가돼요.</p>
           <ul id="mini-effect-catalog" class="mini-effect-catalog" role="list" aria-label="효과음 선택 목록" hidden></ul>
           <p id="mini-effect-empty" class="sns-note" hidden>이 프로젝트에 추가할 효과음 파일이 없어요.</p>
+        </details>
+        <details class="mini-block mini-caption-panel" id="mini-caption-panel">
+          <summary id="mini-caption-title">전체 자막</summary>
+          <ul id="mini-caption-list" class="mini-caption-list" role="list" aria-labelledby="mini-caption-title"></ul>
+          <p id="mini-caption-empty" class="sns-note" hidden>편집할 자막이 없어요.</p>
         </details>
         <section class="mini-block mini-text-block">
         <h3>텍스트</h3>

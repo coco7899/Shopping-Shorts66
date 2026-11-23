@@ -21,6 +21,7 @@
   const showStatus = message => { get('status').textContent = message; };
   const styles = { plain: '기본', outline: '외곽선', shadow: '그림자', glow: '빛 번짐' };
   const allCaptions = -1;
+  const captionRows = new WeakMap();
   const stickerLabels = { rectangle: '사각형', circle: '동그라미', star: '별' };
   const stickerLimits = shape => ['rectangle', 'image'].includes(shape) ? { width: 1090, height: 2000 } : { width: 480, height: 480 };
   const stickerMinimum = shape => shape === 'image' ? 1 : 16;
@@ -72,7 +73,8 @@
     const field = document.activeElement;
     const inline = field === get('caption-edit');
     const detailed = field && field === get('text-controls').querySelector('textarea');
-    const caret = inline || detailed ? field.selectionStart : null;
+    const listIndex = field?.matches('#mini-caption-list textarea') ? Number(field.closest('li').dataset.index) : null;
+    const caret = inline || detailed || listIndex !== null ? field.selectionStart : null;
     to.push(snapshot());
     lastGroup = null;
     pause();
@@ -84,7 +86,8 @@
     renderTextControls();
     refreshHistoryButtons();
     const target = inline && sameCaption && !get('caption-inline').hidden ? get('caption-edit') :
-      detailed && sameText ? get('text-controls').querySelector('textarea') : null;
+      detailed && sameText ? get('text-controls').querySelector('textarea') :
+      listIndex !== null ? captionRows.get(edit.texts[listIndex])?.content : null;
     if (target) {
       target.focus({ preventScroll: true });
       target.setSelectionRange(caret, caret);
@@ -1036,14 +1039,15 @@
       if (focusSelection) get('playhead').focus({ preventScroll: true });
       return;
     }
-    selected = { track, index };
+    const fromCaptionList = focusSelection === 'caption-list';
+    selected = { track, index, fromCaptionList };
     pause();
     previewKind = track === 'caption' ? 'text' : null;
     if (track === 'caption') activeText = index;
     refreshClips(time);
     if (track === 'caption') {
       renderTextControls();
-      if (focusSelection) get('caption-edit').focus({ preventScroll: true });
+      if (focusSelection && !fromCaptionList) get('caption-edit').focus({ preventScroll: true });
     } else renderObjectControls();
   }
 
@@ -1060,8 +1064,9 @@
     linkButton.title = linkLabel;
     get('restore-audio').hidden = !project.voice || edit.audio.length > 0;
     const caption = selected.track === 'caption' ? edit.texts[selected.index] : null;
-    get('caption-inline').hidden = !caption;
+    get('caption-inline').hidden = !caption || selected.fromCaptionList;
     if (caption) get('caption-edit').value = caption.text;
+    renderCaptionList();
     seek(time);
   }
 
@@ -1133,6 +1138,7 @@
       row.append(name, preview);
       return row;
     });
+    get('effect-title').textContent = items.length ? '효과음 (' + items.length + '개)' : '효과음';
     get('effect-catalog').replaceChildren(...items);
     get('effect-catalog').hidden = get('effect-tip').hidden = !items.length;
     get('effect-empty').hidden = Boolean(items.length);
@@ -1554,14 +1560,99 @@
       tile.querySelector('.mini-clip-label').textContent = value || item.label;
       tile.title = value || item.label;
     }
+    const inputs = [captionRows.get(item)?.content];
+    if (selected.track === 'caption' && selected.index === index) inputs.push(get('caption-edit'));
+    if (activeText === index) inputs.push(get('text-controls').querySelector('textarea'));
+    for (const input of inputs) {
+      if (input && input.value !== value) input.value = value;
+    }
     paint();
   }
 
+  function createCaptionRow(item) {
+    const row = document.createElement('li');
+    row.className = 'mini-caption-item';
+    const content = document.createElement('textarea');
+    Object.assign(content, { rows: 1, maxLength: 400, title: 'Enter로 자막 나누기 · Shift+Enter로 줄바꿈' });
+    content.setAttribute('aria-keyshortcuts', 'Enter');
+    const preview = () => {
+      const index = edit.texts.indexOf(item);
+      const alreadyVisible = !playing && current >= item.start && current < item.end;
+      if (selected.track !== 'caption' || selected.index !== index || !selected.fromCaptionList || !alreadyVisible) {
+        const previewTime = item.start + Math.min(1 / 30, (item.end - item.start) / 2);
+        selectClip('caption', index, alreadyVisible ? current : previewTime, 'caption-list');
+      }
+      return index;
+    };
+    content.addEventListener('focus', preview);
+    content.addEventListener('click', preview);
+    content.addEventListener('input', () => {
+      const value = content.value;
+      changeText(preview(), value);
+    });
+    content.addEventListener('keydown', event => {
+      if (event.key !== 'Enter' || event.shiftKey || event.altKey || event.isComposing || event.keyCode === 229) return;
+      event.preventDefault();
+      if (!event.repeat) splitCaptionAtCaret(item, content.selectionStart);
+    });
+    row.append(content);
+    return { row, content };
+  }
+
+  function splitCaptionAtCaret(item, caret) {
+    const before = item.text.slice(0, caret).trimEnd();
+    const after = item.text.slice(caret).trimStart();
+    if (!before.trim() || !after.trim()) {
+      showStatus('나눌 글자 사이에 커서를 놓아 주세요.');
+      return;
+    }
+    const duration = round(item.end - item.start);
+    if (edit.texts.length >= 60 || duration < .16) {
+      showStatus('자막 개수나 표시 시간이 분할 가능 범위를 벗어났어요.');
+      return;
+    }
+    const index = edit.texts.indexOf(item);
+    const offset = Math.max(.08, Math.min(duration - .08, duration * caret / item.text.length));
+    const time = round(item.start + offset);
+    const next = { ...item, text: after, start: time };
+    change(() => edit.texts.splice(index, 1, { ...item, text: before, end: time }, next));
+    selectClip('caption', index + 1, time, 'caption-list');
+    const content = captionRows.get(next)?.content;
+    content?.focus({ preventScroll: true });
+    content?.setSelectionRange(0, 0);
+    showStatus('커서 위치에서 자막을 나눴어요.');
+  }
+
+  function renderCaptionList() {
+    const list = get('caption-list');
+    const rows = edit.texts.flatMap((item, index) => item.persistent ? [] : [{ item, index }]);
+    get('caption-title').textContent = '전체 자막 (' + rows.length + '개)';
+    if (!get('caption-panel').open) return;
+    const elements = rows.map(({ item, index }, order) => {
+      const controls = captionRows.get(item) ?? createCaptionRow(item);
+      captionRows.set(item, controls);
+      const { row, content } = controls;
+      row.dataset.index = index;
+      row.setAttribute('aria-current', String(selected.track === 'caption' && selected.index === index));
+      content.setAttribute('aria-label', '자막 ' + (order + 1));
+      if (content.value !== item.text) content.value = item.text;
+      return row;
+    });
+    if (list.children.length !== elements.length || elements.some((row, index) => row !== list.children[index])) {
+      list.replaceChildren(...elements);
+    }
+    get('caption-empty').hidden = Boolean(rows.length);
+  }
+
+  get('caption-panel').addEventListener('toggle', () => {
+    if (edit) renderCaptionList();
+  });
+  get('caption-list').addEventListener('keydown', event => {
+    if (event.key === 'Escape' && !event.isComposing) get('playhead').focus({ preventScroll: true });
+  });
   get('caption-edit').addEventListener('input', event => {
     if (selected.track !== 'caption') return;
     changeText(selected.index, event.target.value);
-    const detailed = get('text-controls').querySelector('textarea');
-    if (detailed && activeText === selected.index) detailed.value = event.target.value;
   });
   get('caption-edit').addEventListener('keydown', event => {
     if (event.key === 'Escape' && !event.isComposing) get('playhead').focus({ preventScroll: true });
@@ -1605,10 +1696,7 @@
       const input = document.createElement('textarea');
       input.maxLength = 400;
       input.value = item.text;
-      input.addEventListener('input', () => {
-        changeText(activeText, input.value);
-        if (selected.track === 'caption' && selected.index === activeText) get('caption-edit').value = input.value;
-      });
+      input.addEventListener('input', () => changeText(activeText, input.value));
       const content = field('내용', input);
       content.className = 'wide';
       form.append(content);
