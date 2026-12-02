@@ -23,6 +23,27 @@ async function startEditor(workspace, directory, port = 0) {
   const serveMini = miniEditor(workspace, directory);
   const serveProduction = draftProduction(workspace, directory, serveMini.load);
   let startingNewWork = false;
+
+  async function startNewSession(event) {
+    if (startingNewWork) throw new Error('새 작업을 열고 있어요. 잠시만 기다려 주세요.');
+    startingNewWork = true;
+    try {
+      await fs.mkdir(sessions, { recursive: true });
+      const root = await fs.realpath(sessions);
+      if (!within(workspace, root)) throw new Error('작업 세션 폴더를 확인해 주세요.');
+      const newDirectory = await fs.mkdtemp(path.join(root, '쇼츠-'));
+      updateWorkflow(newDirectory, event);
+      const editorUrl = await startEditor(workspace, newDirectory);
+      const link = path.join(directory, 'next-session.txt');
+      const stagedLink = link + '.new';
+      await fs.writeFile(stagedLink, path.basename(newDirectory), 'utf8');
+      await fs.rename(stagedLink, link);
+      return editorUrl;
+    } finally {
+      startingNewWork = false;
+    }
+  }
+
   const server = http.createServer(async (request, response) => {
     if (request.method === 'POST' && request.url === '/usage-notice' && usageReceipt) {
       const host = '127.0.0.1:' + server.address().port;
@@ -41,7 +62,7 @@ async function startEditor(workspace, directory, port = 0) {
       }
       return;
     }
-    if (request.method === 'POST' && request.url === '/workflow/source') {
+    if (request.method === 'POST' && ['/workflow/source', '/workflow/reset'].includes(request.url)) {
       const host = '127.0.0.1:' + server.address().port;
       if (request.headers.host !== host || request.headers.origin !== 'http://' + host ||
           String(request.headers['content-type']).split(';', 1)[0].trim() !== 'application/json') {
@@ -51,6 +72,11 @@ async function startEditor(workspace, directory, port = 0) {
       response.setHeader('Cache-Control', 'no-store');
       response.setHeader('Content-Type', 'application/json; charset=utf-8');
       try {
+        if (request.url === '/workflow/reset') {
+          const editorUrl = await startNewSession('source-needed');
+          response.end(JSON.stringify({ editorUrl }));
+          return;
+        }
         const { source } = JSON.parse((await readBody(request, 2_000, '제작 방식 선택을 다시 확인해 주세요.')).toString('utf8'));
         if (typeof source !== 'string' || !Object.hasOwn(sourceEvents, source)) {
           response.writeHead(400).end(JSON.stringify({ message: '제작 방식을 선택해 주세요.' }));
@@ -62,20 +88,8 @@ async function startEditor(workspace, directory, port = 0) {
           response.end(JSON.stringify(updateWorkflow(directory, event)));
           return;
         }
-        if (startingNewWork) throw new Error('새 작업을 열고 있어요. 잠시만 기다려 주세요.');
-        startingNewWork = true;
-        try {
-          const root = sessionRoot(workspace);
-          await fs.mkdir(root, { recursive: true });
-          const sessions = await fs.realpath(root);
-          if (!within(workspace, sessions)) throw new Error('작업 세션 폴더를 확인해 주세요.');
-          const newDirectory = await fs.mkdtemp(path.join(sessions, '쇼츠-'));
-          updateWorkflow(newDirectory, event);
-          const editorUrl = await startEditor(workspace, newDirectory);
-          response.end(JSON.stringify({ editorUrl }));
-        } finally {
-          startingNewWork = false;
-        }
+        const editorUrl = await startNewSession(event);
+        response.end(JSON.stringify({ editorUrl }));
       } catch (error) {
         response.writeHead(409).end(JSON.stringify({ message: error.message }));
       }

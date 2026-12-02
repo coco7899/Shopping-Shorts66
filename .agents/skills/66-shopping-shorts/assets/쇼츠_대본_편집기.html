@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>LALA쇼핑쇼츠제작</title>
+  <title>LALA쇼핑쇼츠제작 66</title>
   <style>
     * { box-sizing: border-box; }
     body {
@@ -27,8 +27,17 @@
       border: var(--panel-border-width) solid #17365d;
       border-radius: 20px;
     }
-    .page-title {
+    .page-heading {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px 16px;
+      flex-wrap: wrap;
       margin: 0 calc(var(--panel-inset) + var(--panel-border-width));
+    }
+    .page-heading .status { flex-basis: 100%; margin: 0; }
+    .page-title {
+      margin: 0;
       font-size: clamp(28px, 5vw, 42px);
       line-height: 1.2;
       letter-spacing: -.035em;
@@ -497,7 +506,11 @@
   <p class="status" id="usage-notice-status" role="status" hidden></p>
 </dialog>
 <main>
-  <h1 class="page-title">LALA쇼핑쇼츠제작</h1>
+  <header class="page-heading">
+    <h1 class="page-title">LALA쇼핑쇼츠제작 66</h1>
+    <button type="button" id="reset-work">초기화</button>
+    <p class="status" id="reset-feedback" role="status" hidden></p>
+  </header>
   <section class="panel workflow" aria-labelledby="workflow-title">
     <div class="panel-title">
       <h2 id="workflow-title">단계별 진행현황</h2>
@@ -841,6 +854,7 @@
   const form = get('script-form');
   const sourceButtons = [...document.querySelectorAll('button[data-source]')];
   const sourceFeedback = get('source-feedback');
+  const resetButton = get('reset-work');
   let draft;
   let fields = [];
   let dirty = false;
@@ -1002,6 +1016,35 @@
   });
   form.addEventListener('input', rememberEdits);
 
+  function openNewEditor(url) {
+    const next = new URL(url);
+    if (next.protocol !== location.protocol || next.hostname !== location.hostname) {
+      throw new Error('새 편집기 주소를 확인해 주세요.');
+    }
+    location.assign(next.href);
+  }
+
+  resetButton.disabled = location.protocol === 'file:';
+  resetButton.addEventListener('click', async () => {
+    if (choosingSource || resetButton.disabled) return;
+    if ((dirty || previouslyProduced) && !window.confirm('처음부터 새 작업을 시작할까요? 저장한 작업은 보관됩니다.')) return;
+    choosingSource = true;
+    resetButton.disabled = true;
+    const feedback = get('reset-feedback');
+    feedback.hidden = true;
+    try {
+      const response = await fetch('/workflow/reset', { method: 'POST', headers: { 'Content-Type': 'application/json' } });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.message);
+      openNewEditor(result.editorUrl);
+    } catch {
+      feedback.textContent = '초기화하지 못했어요. 잠시 뒤 다시 눌러 주세요.';
+      feedback.hidden = false;
+      choosingSource = false;
+      resetButton.disabled = false;
+    }
+  });
+
   for (const button of sourceButtons) {
     button.disabled = location.protocol === 'file:';
     button.addEventListener('click', async () => {
@@ -1018,11 +1061,7 @@
         const workflow = await response.json();
         if (!response.ok) throw new Error(workflow.message);
         if (workflow.editorUrl) {
-          const next = new URL(workflow.editorUrl);
-          if (next.protocol !== location.protocol || next.hostname !== location.hostname) {
-            throw new Error('새 편집기 주소를 확인해 주세요.');
-          }
-          location.assign(next.href);
+          openNewEditor(workflow.editorUrl);
           return;
         }
         ++refreshId;
