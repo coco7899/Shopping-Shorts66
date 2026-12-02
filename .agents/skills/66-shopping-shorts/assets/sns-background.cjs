@@ -266,10 +266,6 @@ function snsBackground(directory, keyFile, deps = {}) {
       const ttSettings = tt ? await validateTikTok(key, tt.id, body.tiktok, video.duration) : undefined;
       const digest = hash(await fs.readFile(video.file));
       const jobs = await readJson(jobsFile, []);
-      if (jobs.some(job => job.digest === digest && job.targets.some(target =>
-        !['failed', 'deleted'].includes(target.status) && selected.some(account => account.id === target.id)))) {
-        throw new Error('같은 MP4의 게시 요청이 이미 있어요. 아래 결과를 확인해 주세요.');
-      }
       const job = { id: randomUUID(), projectKey: body.projectKey, file: video.file, digest,
         filename: video.filename ?? path.basename(video.file), caption: body.caption.trim(), created: Date.now(), scheduledFor,
         targets: selected.map(item => ({ ...item, status: 'queued' })), ttSettings,
