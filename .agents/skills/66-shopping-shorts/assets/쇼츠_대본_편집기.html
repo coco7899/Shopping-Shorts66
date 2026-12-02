@@ -871,7 +871,7 @@
   const sourceButtons = [...document.querySelectorAll('button[data-source]')];
   const keywordsButton = get('show-search-keywords');
   const keywordsPanel = get('rednote-keywords');
-  let keywordsExpanded = false;
+  let keywordsExpanded = null;
   const sourceFeedback = get('source-feedback');
   const resetButton = get('reset-work');
   let draft;
@@ -991,7 +991,8 @@
     get('rednote-link').hidden = workflow.sourceMode !== 'rednote' || workflow.stages?.login !== 'active';
     const canShowKeywords = workflow.sourceMode === 'rednote';
     keywordsButton.disabled = !canShowKeywords;
-    if (!canShowKeywords) keywordsExpanded = false;
+    if (canShowKeywords) keywordsExpanded ??= true;
+    else keywordsExpanded = null;
     keywordsButton.textContent = canShowKeywords ?
       `2. 샤오홍슈 로그인 · 키워드 ${keywordsExpanded ? '접기' : '펼치기'}` : '2. 샤오홍슈 로그인';
     keywordsButton.setAttribute('aria-expanded', String(canShowKeywords && keywordsExpanded));
