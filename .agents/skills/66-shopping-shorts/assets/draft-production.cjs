@@ -13,6 +13,52 @@ const typography = [
   [3, 267, '#F39BDC', 66], [4, 986, '#FFF5A2', 43],
 ];
 
+function productionErrorMessage(error, approved) {
+  if (!approved) return error.message;
+  const detail = [error.message, error.stderr].filter(Boolean).join('\n');
+  if (/speech\.platform\.bing\.com|Cannot connect to host|ClientConnectorError|Connection reset|TimeoutError/i.test(detail)) {
+    return '음성 합성 서버에 연결하지 못했어요. 인터넷 연결을 확인한 뒤 다시 눌러 주세요.';
+  }
+  if (/GmarketSansBold|GmarketSansTTF|font.*(not found|no such file)|No such file or directory.*font/i.test(detail)) {
+    return '영상 글꼴 파일을 찾지 못했어요. 기본 글꼴로 바꾸거나 글꼴 파일을 프로젝트 fonts 폴더에 넣어 주세요.';
+  }
+  return '영상 제작 중 오류가 났어요. 작업 세션의 제작 로그를 확인해 주세요.';
+}
+
+function splitCaption(value, maxChars = 12) {
+  const lines = [];
+  let line = '';
+  const flush = () => {
+    if (line) lines.push(line);
+    line = '';
+  };
+  for (let word of value.trim().split(/\s+/).filter(Boolean)) {
+    let chars = Array.from(word);
+    while (chars.length > maxChars) {
+      flush();
+      lines.push(chars.splice(0, maxChars).join(''));
+    }
+    word = chars.join('');
+    const candidate = line ? line + ' ' + word : word;
+    if (Array.from(candidate).length > maxChars) flush();
+    line = line ? line + ' ' + word : word;
+  }
+  flush();
+  return lines;
+}
+
+function captionItems(value, start, end) {
+  const lines = splitCaption(value);
+  const weights = lines.map(line => Math.max(1, Array.from(line.replace(/\s/g, '')).length));
+  const total = weights.reduce((sum, weight) => sum + weight, 0);
+  let elapsed = 0;
+  return lines.map((text, index) => {
+    const itemStart = start + (end - start) * elapsed / total;
+    elapsed += weights[index];
+    return { text, start: itemStart, end: index === lines.length - 1 ? end : start + (end - start) * elapsed / total };
+  });
+}
+
 async function latestDesign(workspace, directory) {
   const root = sessionRoot(workspace);
   const candidates = [];
@@ -172,14 +218,20 @@ async function produce(workspace, directory, plan, draft, rows, revision, load) 
     name: draft.title, master: '쇼츠.mp4', voice: draft.silent ? null : '음성.wav', duration_ms: Math.round(duration * 1000),
     clips: cuts.map(({ file, start_ms, duration_ms }) => ({ file, start_ms, duration_ms })),
     headers: [text(0, draft.cta.replace(/\s*↗$/, '') + ' ↗'), text(1, draft.banner), text(2, draft.title)],
-    captions: rows.map(row => ({ ...text(3, row.line), start_ms: Math.round(row.start * 1000),
-      end_ms: Math.round(row.end * 1000) })),
+    captions: rows.flatMap(row => captionItems(row.line, row.start, row.end).map(item => ({ ...text(3, item.text),
+      start_ms: Math.round(item.start * 1000), end_ms: Math.round(item.end * 1000) }))),
   };
   await fs.writeFile(manifest, JSON.stringify(metadata, null, 2));
   await fs.writeFile(layout, JSON.stringify({ videoTop: design.videoTop, layers: design.layers,
     clips: cuts.map(cut => cut.file) }, null, 2));
   const data = await load(manifest);
   applyDesign(data, design, duration);
+  // Keep the approved narration untouched; show each short caption line in sequence.
+  const narrationCaptions = data.edit.texts.filter(item => !item.persistent);
+  data.edit.texts = [...data.edit.texts.filter(item => item.persistent),
+    ...rows.flatMap((row, index) => captionItems(row.line, row.start, row.end).map(item => ({
+      ...narrationCaptions[index], text: item.text, start: item.start, end: item.end,
+    })))];
   validate(data.edit, data.project);
   const runtime = editorRuntime(workspace);
   const files = Object.fromEntries([...data.assets].map(([id, source]) => [id, source.file]));
@@ -241,7 +293,7 @@ function draftProduction(workspace, directory, load) {
         console.error(error.stderr || error.message);
       }
       const detail = /ValueError: (\d+번째 내레이션[^\r\n]+)/.exec(error.stderr ?? '')?.[1];
-      const message = detail || (approved ? '제작에 실패했어요. 음성 서비스와 영상 소스를 확인한 뒤 다시 시도해 주세요.' : error.message);
+      const message = detail || productionErrorMessage(error, approved);
       response.writeHead(409).end(JSON.stringify({ message }));
     } finally {
       working = false;

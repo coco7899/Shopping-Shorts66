@@ -79,9 +79,15 @@
     .workflow .workflow-source .detail { margin: 0; }
     .workflow ol { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(122px, 100%), 1fr)); gap: 8px; list-style: none; margin: 0; padding: 0; }
     .workflow li { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; padding: 8px 10px; background: #17365d; color: #fff; border: 1px solid #17365d; border-radius: 8px; font-size: 13px; }
+    .workflow .workflow-step-button { min-height: 0; padding: 0; border: 0; background: transparent; color: inherit; text-align: left; font-size: inherit; }
+    .workflow .workflow-step-button:hover { border: 0; text-decoration: underline; }
     .workflow mark { padding: 2px 8px; border-radius: 10px; background: #fff; color: #17365d; font-size: 12px; font-weight: 700; }
     .workflow mark[data-state="active"] { background: #ff9d42; color: #172d49; }
     .workflow .detail { margin: 10px 0 0; font-size: 14px; color: #475a70; }
+    .keyword-guide { margin-top: 12px; padding: 14px; border: 1px solid #c7dbed; border-radius: 12px; background: #f7faff; }
+    .keyword-guide h3 { margin: 0 0 4px; font-size: 16px; }
+    .keyword-guide p { margin: 0 0 10px; color: #475a70; font-size: 14px; }
+    .keyword-guide table { max-width: 540px; }
     .settings { display: grid; grid-template-columns: 1fr 1.15fr 1.2fr; gap: 14px; }
     label, th { font-size: 14px; font-weight: 700; }
     .settings label { display: grid; gap: 7px; min-width: 0; }
@@ -157,16 +163,7 @@
     .sns-panel .sns-note:empty { display: none; }
     .sns-add { border-color: #9fbfd8; color: #17365d; }
     .sns-add span { margin-inline-end: 6px; font-size: 18px; line-height: 1; }
-    .sns-grid { display: grid; grid-template-columns: minmax(140px, 180px) minmax(0, 1fr); gap: 18px; margin-top: 16px; }
-    .sns-preview-card {
-      align-self: start;
-      min-width: 0;
-      padding: 8px;
-      border: 1px solid #dae4ef;
-      border-radius: 12px;
-      background: #f2f6fb;
-    }
-    .sns-preview-card video { display: block; width: 100%; aspect-ratio: 9 / 16; background: #111827; border-radius: 10px; }
+    .sns-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; margin-top: 16px; }
     .sns-details { min-width: 0; }
     .sns-details p { margin: 0 0 9px; overflow-wrap: anywhere; }
     .sns-file-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 8px; }
@@ -299,7 +296,6 @@
     .sns-history-dialog #sns-view-caption { white-space: pre-wrap; }
     @media (max-width: 680px) {
       .sns-grid { grid-template-columns: minmax(0, 1fr); }
-      .sns-preview-card { width: min(100%, 174px); }
       .sns-history-row { grid-template-columns: minmax(0, 1fr) auto; }
       .sns-history-row > strong, .sns-history-controls { grid-column: 1 / -1; }
       .sns-history-channels:last-child { grid-column: 1 / -1; }
@@ -525,7 +521,7 @@
       <p id="source-feedback" class="detail" role="status" hidden></p>
     </div>
     <ol start="2" aria-live="polite">
-      <li>2. 샤오홍슈 로그인 <mark id="stage-login" data-state="waiting">대기</mark></li>
+      <li><button type="button" class="workflow-step-button" id="show-search-keywords" aria-controls="rednote-keywords" aria-expanded="false" disabled>2. 샤오홍슈 로그인 · 키워드 펼치기</button><mark id="stage-login" data-state="waiting">대기</mark></li>
       <li>3. 상품 영상 찾기 <mark id="stage-search" data-state="waiting">대기</mark></li>
       <li>4. 목소리선택 <mark id="stage-design" data-state="waiting">대기</mark></li>
       <li>5. 영상·상품 확인 <mark id="stage-materials" data-state="waiting">대기</mark></li>
@@ -535,6 +531,27 @@
     </ol>
     <p id="workflow-detail" class="detail" role="status">제작에 사용할 영상 종류를 선택해 주세요.</p>
     <p id="rednote-link" class="detail" hidden><a class="action-link" href="https://www.xiaohongshu.com/explore" target="_blank" rel="noopener noreferrer">샤오홍슈 열기</a></p>
+    <div id="rednote-keywords" class="keyword-guide" hidden aria-labelledby="rednote-keywords-title">
+      <h3 id="rednote-keywords-title">샤오홍슈 대표 카테고리 검색어</h3>
+      <p>원하는 키워드를 복사해 샤오홍슈 검색창에 붙여넣으세요.</p>
+      <table>
+        <thead><tr><th scope="col">카테고리</th><th scope="col">검색어</th></tr></thead>
+        <tbody>
+          <tr><td>생활용품</td><td lang="zh">家居好物</td></tr>
+          <tr><td>수납·정리</td><td lang="zh">收纳整理</td></tr>
+          <tr><td>주방용품</td><td lang="zh">厨房好物</td></tr>
+          <tr><td>청소용품</td><td lang="zh">清洁工具</td></tr>
+          <tr><td>욕실용품</td><td lang="zh">浴室好物</td></tr>
+          <tr><td>인테리어 소품</td><td lang="zh">家居装饰</td></tr>
+          <tr><td>패션 소품</td><td lang="zh">时尚配饰</td></tr>
+          <tr><td>뷰티 도구</td><td lang="zh">美妆工具</td></tr>
+          <tr><td>반려동물용품</td><td lang="zh">宠物用品</td></tr>
+          <tr><td>육아용품</td><td lang="zh">母婴用品</td></tr>
+          <tr><td>차량용품</td><td lang="zh">车载用品</td></tr>
+          <tr><td>캠핑용품</td><td lang="zh">露营装备</td></tr>
+        </tbody>
+      </table>
+    </div>
   </section>
   <section class="panel editor" aria-labelledby="editor-title">
     <div class="panel-title">
@@ -593,6 +610,7 @@
         <div class="mini-output">
           <button type="button" class="primary" id="mini-export">MP4 내보내기</button>
           <output id="mini-export-result" aria-live="polite"></output>
+          <button type="button" id="mini-open-folder">폴더 열기</button>
         </div>
       </div>
       <div class="mini-workspace">
@@ -707,9 +725,6 @@
       </details>
       <p class="sns-note" id="sns-connection-status" role="status"></p>
       <div class="sns-grid" id="sns-content" hidden>
-        <div class="sns-preview-card">
-          <video id="sns-video" controls playsinline preload="metadata" aria-label="SNS에 올릴 영상 미리보기"></video>
-        </div>
         <div class="sns-details">
           <p class="sns-file-line"><strong id="sns-file"></strong> <span id="sns-info"></span></p>
           <p class="sns-note" id="sns-duration-note"></p>
@@ -854,6 +869,9 @@
   const get = id => document.getElementById(id);
   const form = get('script-form');
   const sourceButtons = [...document.querySelectorAll('button[data-source]')];
+  const keywordsButton = get('show-search-keywords');
+  const keywordsPanel = get('rednote-keywords');
+  let keywordsExpanded = false;
   const sourceFeedback = get('source-feedback');
   const resetButton = get('reset-work');
   let draft;
@@ -971,6 +989,13 @@
       button.disabled = choosingSource;
     }
     get('rednote-link').hidden = workflow.sourceMode !== 'rednote' || workflow.stages?.login !== 'active';
+    const canShowKeywords = workflow.sourceMode === 'rednote';
+    keywordsButton.disabled = !canShowKeywords;
+    if (!canShowKeywords) keywordsExpanded = false;
+    keywordsButton.textContent = canShowKeywords ?
+      `2. 샤오홍슈 로그인 · 키워드 ${keywordsExpanded ? '접기' : '펼치기'}` : '2. 샤오홍슈 로그인';
+    keywordsButton.setAttribute('aria-expanded', String(canShowKeywords && keywordsExpanded));
+    keywordsPanel.hidden = !canShowKeywords || !keywordsExpanded;
     for (const stage of stages) {
       const badge = get('stage-' + stage);
       const status = workflow.stages?.[stage];
@@ -999,6 +1024,14 @@
     previouslyProduced = produced;
     window.miniShorts?.update(produced, workflow.miniPlan || workflow.capcutReview?.plan);
   }
+
+  keywordsButton.addEventListener('click', () => {
+    if (keywordsButton.disabled) return;
+    keywordsExpanded = !keywordsExpanded;
+    keywordsButton.textContent = `2. 샤오홍슈 로그인 · 키워드 ${keywordsExpanded ? '접기' : '펼치기'}`;
+    keywordsButton.setAttribute('aria-expanded', String(keywordsExpanded));
+    keywordsPanel.hidden = !keywordsExpanded;
+  });
 
   function clearEdits() {
     dirty = false;

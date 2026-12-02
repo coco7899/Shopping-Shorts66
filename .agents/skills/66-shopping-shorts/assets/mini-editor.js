@@ -2065,6 +2065,23 @@
     });
   }
 
+  get('open-folder').addEventListener('click', async () => {
+    const button = get('open-folder');
+    button.disabled = true;
+    try {
+      const response = await fetch('/mini/open-export-folder', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}',
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.message || '편집결과 폴더를 열지 못했어요.');
+      showStatus('편집결과 폴더를 열었어요.');
+    } catch (error) {
+      showStatus(error.message || '편집결과 폴더를 열지 못했어요.');
+    } finally {
+      button.disabled = false;
+    }
+  });
+
   async function loadImage(url) {
     const image = new Image();
     image.src = url;
@@ -2176,5 +2193,5 @@
     }
   }
 
-  window.miniShorts = { update };
+  window.miniShorts = { update, getCurrentTime: () => current };
 })();

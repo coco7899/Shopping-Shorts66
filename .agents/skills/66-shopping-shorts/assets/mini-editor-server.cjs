@@ -3,7 +3,7 @@ const { createReadStream, createWriteStream } = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
 const { createHash, randomUUID } = require('node:crypto');
-const { execFile } = require('node:child_process');
+const { execFile, spawn } = require('node:child_process');
 const { promisify } = require('node:util');
 const { pipeline } = require('node:stream/promises');
 const { Transform } = require('node:stream');
@@ -319,12 +319,28 @@ function miniEditor(workspace, directory) {
   async function snsCaption(data) {
     const file = await fs.realpath(path.join(data.base, '업로드_문구.md'))
       .catch(error => { if (error.code === 'ENOENT') return null; throw error; });
-    if (!file || !within(data.base, file)) return '';
-    const stat = await fs.stat(file);
-    if (!stat.isFile() || stat.size > 64_000) return '';
-    return (await fs.readFile(file, 'utf8')).replace(/^\uFEFF/, '')
-      .replace(/^#{1,6}[ \t]+/gm, '')
-      .replace(/\[([^\]\r\n]+)\]\((https?:\/\/[^)\s]+)\)/g, '$1 · $2').trim();
+    if (file && within(data.base, file)) {
+      const stat = await fs.stat(file);
+      if (stat.isFile() && stat.size <= 64_000) {
+        const saved = (await fs.readFile(file, 'utf8')).replace(/^\uFEFF/, '')
+          .replace(/^#{1,6}[ \t]+/gm, '')
+          .replace(/\[([^\]\r\n]+)\]\((https?:\/\/[^)\s]+)\)/g, '$1 · $2').trim();
+        if (saved) return saved;
+      }
+    }
+
+    const session = path.dirname(data.base);
+    const [workflow, plan] = await Promise.all([
+      readJson(path.join(session, 'workflow.json')).catch(() => null),
+      readJson(path.join(session, 'production-plan.json')).catch(() => null),
+    ]);
+    const title = workflow?.draft?.title || data.project.name || '';
+    const script = [...new Set((data.edit?.texts ?? []).filter(item => !item.persistent)
+      .map(item => typeof item.text === 'string' ? item.text.trim() : '').filter(Boolean))].join(' ');
+    const productUrl = typeof plan?.productUrl === 'string' ? plan.productUrl.trim() : '';
+    const tags = Array.isArray(plan?.tags) ? plan.tags.filter(tag => typeof tag === 'string' && tag.trim()) : [];
+    return [title, script, productUrl && '상품 정보 · ' + productUrl, ...tags]
+      .filter(Boolean).join('\n\n');
   }
 
   async function storeSnsUpload(request, filename) {
@@ -482,6 +498,20 @@ function miniEditor(workspace, directory) {
         return;
       }
       const data = await load();
+      if (request.method === 'POST' && url === '/mini/open-export-folder') {
+        await fs.mkdir(exportFolder, { recursive: true });
+        const folder = await fs.realpath(exportFolder);
+        if (!within(directory, folder)) throw new Error('편집결과 폴더 경로를 확인해 주세요.');
+        if (process.platform !== 'win32') throw new Error('폴더 열기는 Windows 편집기에서 사용할 수 있어요.');
+        await new Promise((resolve, reject) => {
+          const explorer = spawn('explorer.exe', [folder], { detached: true, stdio: 'ignore' });
+          explorer.once('error', reject);
+          explorer.once('spawn', () => { explorer.unref(); resolve(); });
+        });
+        response.setHeader('Content-Type', 'application/json; charset=utf-8');
+        response.end(JSON.stringify({ opened: true }));
+        return;
+      }
       if (request.method === 'POST' && url === '/mini/image-upload' && data) {
         const bytes = await readBody(request, maxImageBytes, '이미지는 20MB 이하로 추가해 주세요.');
         const id = await saveStickerImage(bytes);

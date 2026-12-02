@@ -1,7 +1,6 @@
 (() => {
   const get = name => document.getElementById('sns-' + name);
   const caption = get('caption');
-  const preview = get('video');
   const toggle = get('toggle');
   const panelBody = get('body');
   const editedCaptions = new Map();
@@ -14,7 +13,7 @@
     useUpload = Boolean(uploadedKey && sessionStorage.getItem('sns-use-upload') === 'true');
   } catch { /* 업로드한 영상은 현재 화면에서 사용할 수 있다. */ }
   let projectKey;
-  let previewUrl;
+  let checkingEditorVideo = false;
   let uploading = false;
   let activeJobId;
   let requestId = 0;
@@ -186,6 +185,7 @@
     try {
       const value = await api(action, body);
       showAccounts(value);
+      if (action === 'connect') get('key').value = '';
       if (action === 'connect' && value.accounts.length) get('connect').open = false;
       if (action === 'disconnect') {
         get('key').value = '';
@@ -577,9 +577,6 @@
     if (!key) {
       get('content').hidden = true;
       get('status').textContent = '편집기에서 영상을 완성하거나 MP4를 직접 추가하세요.';
-      previewUrl = null;
-      preview.removeAttribute('src');
-      preview.load();
       updateButton();
       return;
     }
@@ -592,12 +589,6 @@
       if (video.key !== key) throw new Error();
       if (filename !== video.filename) get('confirm').checked = false;
       filename = video.filename;
-      const uri = '/mini/sns/video?file=' + encodeURIComponent(video.filename) + '&project=' + encodeURIComponent(key) +
-        (uploadQuery ? '&' + uploadQuery : '');
-      if (previewUrl !== uri) {
-        previewUrl = uri;
-        preview.src = uri;
-      }
       get('file').textContent = video.filename;
       get('info').textContent = video.duration.toFixed(2) + '초 · ' + (video.size / 1_000_000).toFixed(1) + ' MB';
       const note = get('duration-note');
@@ -619,6 +610,19 @@
       get('status').textContent = '게시 자료를 불러오지 못했어요. 새로고침해 다시 확인해 주세요.';
       updateButton();
     }
+  }
+
+  async function checkEditorVideo() {
+    if (checkingEditorVideo || !editorKey || useUpload || panelBody.hidden ||
+        document.visibilityState === 'hidden') return;
+    checkingEditorVideo = true;
+    try {
+      const response = await fetch('/mini/sns', { cache: 'no-store' });
+      if (!response.ok) return;
+      const video = await response.json();
+      if (video.key === editorKey && video.filename !== filename) await refreshSource();
+    } catch { /* 다른 편집기 탭의 내보내기는 다음 확인 때 반영한다. */ }
+    finally { checkingEditorVideo = false; }
   }
 
   get('add-video').addEventListener('click', () => get('upload-file').click());
@@ -674,7 +678,6 @@
     panelBody.hidden = !open;
     toggle.textContent = open ? '접기' : '펼치기';
     toggle.setAttribute('aria-expanded', String(open));
-    if (!open) preview.pause();
   });
   caption.addEventListener('input', () => {
     editedCaptions.set(projectKey, caption.value);
@@ -686,7 +689,10 @@
   get('save-key').addEventListener('click', () => {
     const field = get('key');
     const key = field.value.trim();
-    field.value = '';
+    if (!key) {
+      get('connection-status').textContent = 'Zernio API 키를 입력한 뒤 연결 저장을 눌러 주세요.';
+      return;
+    }
     updateConnection('connect', { key });
   });
   get('disconnect').addEventListener('click', () => updateConnection('disconnect', {}));
@@ -742,6 +748,7 @@
   setInterval(() => {
     showHistory();
     checkCaptionRequest();
+    checkEditorVideo();
     if (connectingCaptionKey || captionConnection === 'connecting') refreshCaptionConnection();
     updateButton();
   }, 5_000);

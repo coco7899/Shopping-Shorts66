@@ -25,16 +25,19 @@ function editorRuntime(workspace) {
   const legacyPython = hasExistingLayout ? path.resolve(workspace,
     '../../.cache/codex-runtimes/codex-primary-runtime/dependencies/python/python.exe') : null;
   const projectPython = path.join(workspace, '.venv', 'Scripts', 'python.exe');
+  const projectFfmpeg = path.join(workspace, '.venv', 'ffmpeg', 'bin', 'ffmpeg.exe');
   const available = (...files) => files.find(file => file && fs.existsSync(file));
   const fonts = path.join(workspace, 'fonts');
+  const windowsFonts = path.join(process.env.WINDIR || 'C:/Windows', 'Fonts');
   return {
     python: process.env.SHOPPING_SHORTS_PYTHON || available(legacyPython, projectPython) || 'python',
     ffmpeg: process.env.SHOPPING_SHORTS_FFMPEG ||
-      available(legacyTools && path.join(legacyTools, 'ffmpeg.exe')) || 'ffmpeg',
+      available(legacyTools && path.join(legacyTools, 'ffmpeg.exe'), projectFfmpeg) || 'ffmpeg',
     voiceDependencies: legacyTools && path.join(legacyTools, 'deps'),
     gmarket: available(path.join(fonts, 'GmarketSansTTFBold.ttf'), hasExistingLayout &&
       path.join(skillParent, '쿠팡쇼츠_9738833770', '_work', 'fonts', 'GmarketSansTTFBold.ttf'),
-      path.join(__dirname, 'fonts', 'GmarketSansBold.otf')),
+      path.join(__dirname, 'fonts', 'GmarketSansBold.otf'),
+      path.join(windowsFonts, 'malgunbd.ttf')),
     kotra: available(path.join(fonts, 'KOTRA_BOLD.ttf'), legacyTools && path.join(legacyTools, 'KOTRA_BOLD.ttf')),
   };
 }
