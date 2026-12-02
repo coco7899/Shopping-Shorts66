@@ -1506,6 +1506,7 @@
   document.addEventListener('keydown', event => {
     if (!edit || get('body').hidden || get('layout').hidden || event.defaultPrevented || event.isComposing) return;
     const keyboardTarget = event.target;
+    if (keyboardTarget.closest?.('#mini-folder-dialog')) return;
     const space = event.code === 'Space' || event.key === ' ';
     if (event.repeat && !space) return;
     const historyKey = (event.ctrlKey || event.metaKey) && !event.altKey &&
@@ -2065,8 +2066,39 @@
     });
   }
 
+  const folderDialog = get('folder-dialog');
+  const folderStatus = get('folder-status');
+  const fileList = get('folder-list');
+  let folderRequest = 0;
+
   get('open-folder').addEventListener('click', async () => {
-    const button = get('open-folder');
+    const request = ++folderRequest;
+    fileList.replaceChildren();
+    fileList.hidden = true;
+    folderStatus.textContent = '편집결과를 불러오는 중이에요.';
+    folderDialog.showModal();
+    try {
+      const response = await fetch('/mini/export-folder');
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.message || '편집결과를 불러오지 못했어요.');
+      if (!folderDialog.open || request !== folderRequest) return;
+      for (const name of result.files) {
+        const item = document.createElement('li');
+        const link = document.createElement('a');
+        link.href = '/mini/export/' + encodeURIComponent(name);
+        link.textContent = name;
+        item.append(link);
+        fileList.append(item);
+      }
+      fileList.hidden = result.files.length === 0;
+      folderStatus.textContent = result.files.length ? '' : '아직 내보낸 MP4가 없어요.';
+    } catch (error) {
+      if (folderDialog.open && request === folderRequest) folderStatus.textContent = error.message;
+    }
+  });
+
+  get('open-explorer').addEventListener('click', async () => {
+    const button = get('open-explorer');
     button.disabled = true;
     try {
       const response = await fetch('/mini/open-export-folder', {
@@ -2074,9 +2106,9 @@
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.message || '편집결과 폴더를 열지 못했어요.');
-      showStatus('편집결과 폴더를 열었어요.');
+      if (folderDialog.open) folderStatus.textContent = '탐색기에서 편집결과 폴더를 열었어요.';
     } catch (error) {
-      showStatus(error.message || '편집결과 폴더를 열지 못했어요.');
+      if (folderDialog.open) folderStatus.textContent = error.message || '편집결과 폴더를 열지 못했어요.';
     } finally {
       button.disabled = false;
     }

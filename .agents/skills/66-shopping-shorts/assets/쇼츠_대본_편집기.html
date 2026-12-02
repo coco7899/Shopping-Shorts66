@@ -281,7 +281,7 @@
     }
     .sns-trash-icon::before { width: 16px; top: -3px; border-top: 1.5px solid currentColor; }
     .sns-trash-icon::after { width: 5px; height: 3px; top: -6px; border: 1.5px solid currentColor; border-bottom: 0; border-radius: 2px 2px 0 0; }
-    .sns-history-dialog, .usage-notice {
+    .sns-history-dialog, .usage-notice, .mini-folder-dialog {
       box-sizing: border-box;
       width: min(480px, calc(100% - 32px));
       padding: 18px;
@@ -290,8 +290,11 @@
       color: #172d49;
       overflow-wrap: anywhere;
     }
-    .sns-history-dialog h3, .usage-notice h2 { margin-top: 0; }
-    .usage-notice::backdrop { background: rgb(17 24 39 / 55%); }
+    .sns-history-dialog h3, .usage-notice h2, .mini-folder-dialog h3 { margin-top: 0; }
+    .usage-notice::backdrop, .mini-folder-dialog::backdrop { background: rgb(17 24 39 / 55%); }
+    .mini-folder-list { max-height: min(42vh, 280px); overflow-y: auto; padding-inline-start: 1.25rem; }
+    .mini-folder-list li + li { margin-top: 6px; }
+    .mini-folder-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
     .sns-history-dialog video { display: block; max-width: 100%; max-height: 34vh; margin: 0 auto; }
     .sns-history-dialog #sns-view-caption { white-space: pre-wrap; }
     @media (max-width: 680px) {
@@ -332,7 +335,7 @@
     .mini-preview .mini-object-controls, .mini-preview .mini-output { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
     .mini-object-controls select { flex: 1; min-width: 0; }
     .mini-output { flex-wrap: wrap; }
-    .mini-output button { flex: 1; }
+    .mini-output button { flex: 1 1 100%; }
     .mini-output output { flex-basis: 100%; color: #475e75; font-size: 12px; overflow-wrap: anywhere; }
     .mini-output output:empty { display: none; }
     .mini .mini-icon-button { display: inline-grid; place-items: center; min-width: 42px; min-height: 42px; padding: 6px; }
@@ -610,7 +613,16 @@
         <div class="mini-output">
           <button type="button" class="primary" id="mini-export">MP4 내보내기</button>
           <output id="mini-export-result" aria-live="polite"></output>
-          <button type="button" id="mini-open-folder">폴더 열기</button>
+          <button type="button" id="mini-open-folder" aria-haspopup="dialog" aria-controls="mini-folder-dialog">폴더 열기</button>
+          <dialog id="mini-folder-dialog" class="mini-folder-dialog" aria-labelledby="mini-folder-title">
+            <h3 id="mini-folder-title">편집결과</h3>
+            <p id="mini-folder-status" class="status" role="status"></p>
+            <ul id="mini-folder-list" class="mini-folder-list" aria-label="저장된 MP4" hidden></ul>
+            <form method="dialog" class="mini-folder-actions">
+              <button type="button" id="mini-open-explorer">탐색기에서 열기</button>
+              <button type="submit" autofocus>닫기</button>
+            </form>
+          </dialog>
         </div>
       </div>
       <div class="mini-workspace">

@@ -413,7 +413,8 @@ function miniEditor(workspace, directory) {
         return await serveFile(request, response, path.join(__dirname, 'sns-publish.js'), 'text/javascript; charset=utf-8');
       }
       const sns = url === '/mini/sns' || url.startsWith('/mini/sns/');
-      if (sns && (request.headers.host !== new URL(origin).host || request.headers['sec-fetch-site'] === 'cross-site')) {
+      const folder = url === '/mini/export-folder' || url === '/mini/open-export-folder';
+      if ((sns || folder) && (request.headers.host !== new URL(origin).host || request.headers['sec-fetch-site'] === 'cross-site')) {
         response.writeHead(403).end(); return;
       }
       const expectedType = url === '/mini/image-upload' ? 'image/png' :
@@ -495,6 +496,19 @@ function miniEditor(workspace, directory) {
         response.setHeader('Content-Type', 'application/json; charset=utf-8');
         response.end(JSON.stringify({ key: video.key, filename, path: video.file, duration: video.duration, size,
           exported: video.exported, caption: video.caption, uploaded: video.uploaded === true }));
+        return;
+      }
+      if (request.method === 'GET' && url === '/mini/export-folder') {
+        const directoryPath = await fs.realpath(exportFolder).catch(error => {
+          if (error.code !== 'ENOENT') throw error;
+          return null;
+        });
+        if (directoryPath && !within(directory, directoryPath)) throw new Error('편집결과 폴더 경로를 확인해 주세요.');
+        const entries = directoryPath ? await fs.readdir(directoryPath, { withFileTypes: true }) : [];
+        const files = entries.filter(entry => entry.isFile() && /^[0-9]+\.mp4$/.test(entry.name))
+          .map(entry => entry.name).sort((a, b) => b.localeCompare(a, undefined, { numeric: true }));
+        response.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+        response.end(JSON.stringify({ files }));
         return;
       }
       const data = await load();
