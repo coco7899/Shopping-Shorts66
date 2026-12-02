@@ -33,7 +33,8 @@ function editorRuntime(workspace) {
       available(legacyTools && path.join(legacyTools, 'ffmpeg.exe')) || 'ffmpeg',
     voiceDependencies: legacyTools && path.join(legacyTools, 'deps'),
     gmarket: available(path.join(fonts, 'GmarketSansTTFBold.ttf'), hasExistingLayout &&
-      path.join(skillParent, '쿠팡쇼츠_9738833770', '_work', 'fonts', 'GmarketSansTTFBold.ttf')),
+      path.join(skillParent, '쿠팡쇼츠_9738833770', '_work', 'fonts', 'GmarketSansTTFBold.ttf'),
+      path.join(__dirname, 'fonts', 'GmarketSansBold.otf')),
     kotra: available(path.join(fonts, 'KOTRA_BOLD.ttf'), legacyTools && path.join(legacyTools, 'KOTRA_BOLD.ttf')),
   };
 }

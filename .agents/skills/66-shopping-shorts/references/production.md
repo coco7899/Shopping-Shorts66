@@ -1,6 +1,6 @@
 # 제작 기준
 
-- 이 스킬은 판매처에 관계없이 사용하며 플랫폼 판단은 아래 기준을 따른다. 기본 폼은 아래 표의 색상과 글자 배치를 기준으로 적용한다.
+- 이 스킬은 판매처에 관계없이 사용하며 플랫폼 판단은 아래 기준을 따른다. 기본 폼은 [기준 이미지](../assets/reference.jpg)와 아래 표의 색상 및 글자 배치를 기준으로 적용한다.
 - 출력은 세로 9:16, 720×1280, 30fps, H.264 MP4, AAC 음성이다. 새 상품 폴더를 만들고 작업용 사본과 임시 파일은 현재 프로젝트 안에 둔다.
 
 아래 표는 적용할 디자인이 따로 정해지지 않았을 때 쓰는 기본 **상단 CTA형**이다. 사용자가 선택한 최근 완성본 디자인이나 새 레퍼런스, 지정 폰트와 [선택한 목소리](preferences.md)를 우선한다. 본편 합성과 렌더링은 최신 대본 승인 뒤에 진행한다.
@@ -17,7 +17,7 @@
 
 ## Windows 작업에 재사용할 파일
 
-편집기와 함께 제공되는 `assets/mini-render.py`와 `assets/produce-short.py`로 렌더링한다. [Python과 FFmpeg 준비 방법](editor.md#다른-사람이-자기-windows-pc에서-사용하기)을 참고한다. 사용할 글꼴을 Windows에 설치하거나, 프로젝트의 `fonts` 폴더에 `KOTRA_BOLD.ttf`, `GmarketSansTTFBold.ttf`를 넣는다. 해당 글꼴을 찾지 못하면 Windows에 설치된 맑은 고딕으로 편집할 수 있다.
+편집기와 함께 제공되는 `assets/mini-render.py`와 `assets/produce-short.py`로 렌더링한다. [Python과 FFmpeg 준비 방법](editor.md#다른-사람이-자기-windows-pc에서-사용하기)을 참고한다. G마켓 산스 Bold는 편집기에 포함된다. 코트라 볼드체를 쓰려면 [공식 제공처](https://gongu.copyright.or.kr/gongu/wrt/wrt/view.do?menuNo=200023&wrtSn=13302258)에서 받아 Windows에 설치하거나 프로젝트의 `fonts` 폴더에 `KOTRA_BOLD.ttf`로 넣는다. 코트라 볼드체가 없으면 Windows에 설치된 맑은 고딕으로 표시한다.
 
 ## 게시 문구 작성 기준
 

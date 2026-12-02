@@ -1,5 +1,7 @@
 /작업세션/
-/효과음/
+/효과음/*
+!/효과음/목록.json
+!/효과음/sfx-[0-9][0-9].mp3
 /.venv/
 /fonts/
 **/.sns-connection.json*

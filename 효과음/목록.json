@@ -1,0 +1,182 @@
+[
+  {
+    "id": "sfx-01",
+    "label": "01 · 텍스트쿵",
+    "duration": 1.32
+  },
+  {
+    "id": "sfx-02",
+    "label": "02 · 짧은팝",
+    "duration": 0.29
+  },
+  {
+    "id": "sfx-03",
+    "label": "03 · 손가락딱",
+    "duration": 1.21
+  },
+  {
+    "id": "sfx-04",
+    "label": "04 · 물음표",
+    "duration": 0.66
+  },
+  {
+    "id": "sfx-05",
+    "label": "05 · 짧은휙",
+    "duration": 0.84
+  },
+  {
+    "id": "sfx-06",
+    "label": "06 · 코인혜택",
+    "duration": 2.16
+  },
+  {
+    "id": "sfx-07",
+    "label": "07 · 카툰핑",
+    "duration": 0.59
+  },
+  {
+    "id": "sfx-08",
+    "label": "08 · 코르크팝",
+    "duration": 0.26
+  },
+  {
+    "id": "sfx-09",
+    "label": "09 · 카메라찰칵",
+    "duration": 0.68
+  },
+  {
+    "id": "sfx-10",
+    "label": "10 · 띵",
+    "duration": 2.57
+  },
+  {
+    "id": "sfx-11",
+    "label": "11 · 아이디어반짝",
+    "duration": 2.0
+  },
+  {
+    "id": "sfx-12",
+    "label": "12 · 정답알림",
+    "duration": 2.57
+  },
+  {
+    "id": "sfx-13",
+    "label": "13 · 또잉",
+    "duration": 0.44
+  },
+  {
+    "id": "sfx-14",
+    "label": "14 · 오답부저",
+    "duration": 1.3
+  },
+  {
+    "id": "sfx-15",
+    "label": "15 · 리와인드",
+    "duration": 1.0
+  },
+  {
+    "id": "sfx-16",
+    "label": "16 · 낮은쿵",
+    "duration": 1.06
+  },
+  {
+    "id": "sfx-17",
+    "label": "17 · 짧은임팩트",
+    "duration": 1.95
+  },
+  {
+    "id": "sfx-18",
+    "label": "18 · 퀵휙",
+    "duration": 0.79
+  },
+  {
+    "id": "sfx-19",
+    "label": "19 · 뽀로롱",
+    "duration": 0.86
+  },
+  {
+    "id": "sfx-20",
+    "label": "20 · 띠로리로링",
+    "duration": 3.0
+  },
+  {
+    "id": "sfx-21",
+    "label": "21 · 차임",
+    "duration": 1.69
+  },
+  {
+    "id": "sfx-22",
+    "label": "22 · 매직포인트",
+    "duration": 5.16
+  },
+  {
+    "id": "sfx-23",
+    "label": "23 · 두둥탁",
+    "duration": 4.57
+  },
+  {
+    "id": "sfx-24",
+    "label": "24 · 둥두두둥액션",
+    "duration": 5.19
+  },
+  {
+    "id": "sfx-25",
+    "label": "25 · 와우기본",
+    "duration": 2.1
+  },
+  {
+    "id": "sfx-26",
+    "label": "26 · 와우남자군중",
+    "duration": 3.41
+  },
+  {
+    "id": "sfx-27",
+    "label": "27 · 와우어린이들",
+    "duration": 4.93
+  },
+  {
+    "id": "sfx-28",
+    "label": "28 · 와우캐릭터",
+    "duration": 1.49
+  },
+  {
+    "id": "sfx-29",
+    "label": "29 · 와와와우우캐릭터",
+    "duration": 2.19
+  },
+  {
+    "id": "sfx-30",
+    "label": "30 · 와우여자",
+    "duration": 3.48
+  },
+  {
+    "id": "sfx-31",
+    "label": "31 · 찰칵",
+    "duration": 16.08
+  },
+  {
+    "id": "sfx-32",
+    "label": "32 · 카메라플래쉬",
+    "duration": 0.66
+  },
+  {
+    "id": "sfx-33",
+    "label": "33 · 코인드롭",
+    "duration": 0.99
+  },
+  {
+    "id": "sfx-34",
+    "label": "34 · 짜잔",
+    "duration": 1.94
+  },
+  {
+    "id": "sfx-35",
+    "label": "35 · 빠라바밤",
+    "duration": 2.38
+  },
+  {
+    "id": "sfx-36",
+    "label": "36 · 빵빠레",
+    "duration": 15.31
+  }
+]
