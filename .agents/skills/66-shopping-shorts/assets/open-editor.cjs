@@ -1,11 +1,14 @@
 const fs = require('node:fs/promises');
 const http = require('node:http');
+const os = require('node:os');
 const path = require('node:path');
 const { deliver } = require('./capcut-workflow.cjs');
 const { miniEditor, readBody, readJson, within } = require('./mini-editor-server.cjs');
 const { draftProduction } = require('./draft-production.cjs');
 const { workspaceRoot, sessionRoot } = require('./editor-runtime.cjs');
 const { sourceEvents, updateWorkflow, workflowState } = require('./update-workflow.cjs');
+
+const voiceRuntimeRestricted = process.platform === 'win32' && os.userInfo().username.toLowerCase() === 'codexsandboxoffline';
 
 async function readWorkflow(directory) {
   const saved = await readJson(path.join(directory, 'workflow.json')).catch(error => {
@@ -21,7 +24,7 @@ async function startEditor(workspace, directory, port = 0) {
   const usageReceipt = sessions === path.join(workspace, '작업세션') ?
     path.join(sessions, '.usage-notice-accepted') : null;
   const serveMini = miniEditor(workspace, directory);
-  const serveProduction = draftProduction(workspace, directory, serveMini.load);
+  const serveProduction = draftProduction(workspace, directory, serveMini.load, voiceRuntimeRestricted);
   let startingNewWork = false;
 
   async function startNewSession(event) {
@@ -125,6 +128,7 @@ async function startEditor(workspace, directory, port = 0) {
     }
 
     response.setHeader('Cache-Control', 'no-store');
+    response.setHeader('X-Shopping-Shorts-Voice-Runtime', voiceRuntimeRestricted ? 'restricted' : 'standard');
     if (request.url === '/') {
       response.setHeader('Content-Type', 'text/html; charset=utf-8');
       try {

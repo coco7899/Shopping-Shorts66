@@ -257,7 +257,7 @@ async function produce(workspace, directory, plan, draft, rows, revision, load) 
   updateWorkflow(directory, 'production-done', manifest);
 }
 
-function draftProduction(workspace, directory, load) {
+function draftProduction(workspace, directory, load, voiceRuntimeRestricted = false) {
   const state = path.join(directory, 'workflow.json');
   const planPath = path.join(directory, 'production-plan.json');
   let working = false;
@@ -282,6 +282,10 @@ function draftProduction(workspace, directory, load) {
         throw error;
       })]);
       const { draft, rows } = approvedDraft(workflow, body, plan);
+      if (voiceRuntimeRestricted && !draft.silent) {
+        response.writeHead(503).end(JSON.stringify({ message: '이 편집기는 음성 서비스에 연결할 수 없어요. 채팅에 66을 입력해 편집기를 다시 열어 주세요.' }));
+        return;
+      }
       updateWorkflow(directory, 'draft-approved', draft);
       updateWorkflow(directory, 'production-start');
       approved = true;

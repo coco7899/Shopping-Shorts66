@@ -60,6 +60,18 @@ if (-not ('System.Net.Http.HttpClient' -as [type])) { Add-Type -AssemblyName Sys
 $handler = [Net.Http.HttpClientHandler]::new()
 $handler.UseProxy = $false
 $http = [Net.Http.HttpClient]::new($handler)
+$currentWindowsUser = [Security.Principal.WindowsIdentity]::GetCurrent().Name.Split('\')[-1]
+$voiceRuntimeRestricted = $currentWindowsUser -eq 'CodexSandboxOffline'
+
+function Test-LegacyEditorRuntime([string]$address) {
+    if ($voiceRuntimeRestricted) { return $false }
+    try {
+        $listener = Get-NetTCPConnection -LocalAddress '127.0.0.1' -LocalPort ([uri]$address).Port -State Listen -ErrorAction Stop | Select-Object -First 1
+        $process = Get-CimInstance Win32_Process -Filter ('ProcessId={0}' -f $listener.OwningProcess) -ErrorAction Stop
+        $owner = Invoke-CimMethod -InputObject $process -MethodName GetOwner -ErrorAction Stop
+        return $owner.ReturnValue -eq 0 -and $owner.User -eq $currentWindowsUser
+    } catch { return $false }
+}
 
 function Test-Editor([string]$address, [int]$timeout = 220) {
     if (-not $address) { return $false }
@@ -69,7 +81,12 @@ function Test-Editor([string]$address, [int]$timeout = 220) {
         try {
             if (-not $response.IsSuccessStatusCode) { return $false }
             $state = $response.Content.ReadAsStringAsync().GetAwaiter().GetResult() | ConvertFrom-Json
-            return $null -ne $state.stages
+            if ($null -eq $state.stages) { return $false }
+            if ($state.stages.production -eq 'active') { return $true }
+            if ($response.Headers.Contains('X-Shopping-Shorts-Voice-Runtime')) {
+                return $response.Headers.GetValues('X-Shopping-Shorts-Voice-Runtime') -contains 'standard'
+            }
+            return Test-LegacyEditorRuntime $address
         } finally { $response.Dispose() }
     } catch { return $false }
     finally { $cancel.Dispose() }
@@ -81,6 +98,10 @@ function Write-EditorUrl([string]$address) {
 
 try {
     if (Test-Editor $url) { Write-EditorUrl $url; return }
+    if ($voiceRuntimeRestricted) {
+        @{ requiresVoiceRuntime = $true; reuseTab = $false } | ConvertTo-Json -Compress
+        return
+    }
     [void][IO.Directory]::CreateDirectory($directory)
     $lock = $null
     $waited = $false
