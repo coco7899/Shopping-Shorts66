@@ -253,7 +253,9 @@ async function produce(workspace, directory, plan, draft, rows, revision, load) 
     plan.productUrl ? '상품 정보 · ' + plan.productUrl : '', '',
     '코트라 볼드체 · 대한무역투자진흥공사 https://www.kogl.or.kr/recommend/recommendDivView.do?division=font&recommendIdx=34222',
     '', ...(plan.tags ?? [])].join('\n'));
-  await fs.writeFile(path.join(output, 'initial-edit.json'), JSON.stringify(data.edit, null, 2));
+  const { edit: renderedEdit } = await readJson(job);
+  validate(renderedEdit, data.project);
+  await fs.writeFile(path.join(output, 'initial-edit.json'), JSON.stringify(renderedEdit, null, 2));
   updateWorkflow(directory, 'production-done', manifest);
 }
 
@@ -296,7 +298,7 @@ function draftProduction(workspace, directory, load, voiceRuntimeRestricted = fa
         updateWorkflow(directory, 'production-failed');
         console.error(error.stderr || error.message);
       }
-      const detail = /ValueError: (\d+번째 내레이션[^\r\n]+)/.exec(error.stderr ?? '')?.[1];
+      const detail = /ValueError: ((?:\d+번째 내레이션|문장 사이 쉼이)[^\r\n]+)/.exec(error.stderr ?? '')?.[1];
       const message = detail || productionErrorMessage(error, approved);
       response.writeHead(409).end(JSON.stringify({ message }));
     } finally {
