@@ -10,6 +10,7 @@ const { Transform } = require('node:stream');
 const { snsBackground, maxBytes: maxSnsVideoBytes } = require('./sns-background.cjs');
 const { uploadedCaptions } = require('./sns-caption.cjs');
 const { editorRuntime, sessionRoot } = require('./editor-runtime.cjs');
+const { formatPostCaption, fallbackPostCaption } = require('./post-caption.cjs');
 
 const execute = promisify(execFile);
 const readJson = async file => JSON.parse((await fs.readFile(file, 'utf8')).replace(/^\uFEFF/, ''));
@@ -325,22 +326,15 @@ function miniEditor(workspace, directory) {
         const saved = (await fs.readFile(file, 'utf8')).replace(/^\uFEFF/, '')
           .replace(/^#{1,6}[ \t]+/gm, '')
           .replace(/\[([^\]\r\n]+)\]\((https?:\/\/[^)\s]+)\)/g, '$1 · $2').trim();
-        if (saved) return saved;
+        if (saved) return { caption: saved, captionNeedsReview: false };
       }
     }
-
-    const session = path.dirname(data.base);
     const [workflow, plan] = await Promise.all([
-      readJson(path.join(session, 'workflow.json')).catch(() => null),
-      readJson(path.join(session, 'production-plan.json')).catch(() => null),
+      readJson(path.join(directory, 'workflow.json')).catch(() => null),
+      readJson(path.join(directory, 'production-plan.json')).catch(() => null),
     ]);
-    const title = workflow?.draft?.title || data.project.name || '';
-    const script = [...new Set((data.edit?.texts ?? []).filter(item => !item.persistent)
-      .map(item => typeof item.text === 'string' ? item.text.trim() : '').filter(Boolean))].join(' ');
-    const productUrl = typeof plan?.productUrl === 'string' ? plan.productUrl.trim() : '';
-    const tags = Array.isArray(plan?.tags) ? plan.tags.filter(tag => typeof tag === 'string' && tag.trim()) : [];
-    return [title, script, productUrl && '상품 정보 · ' + productUrl, ...tags]
-      .filter(Boolean).join('\n\n');
+    const caption = formatPostCaption(plan, data.edit);
+    return caption ? { caption, captionNeedsReview: false } : fallbackPostCaption(workflow?.draft, plan, data.edit);
   }
 
   async function storeSnsUpload(request, filename) {
@@ -393,7 +387,7 @@ function miniEditor(workspace, directory) {
     const data = await load();
     if (!data) return null;
     const video = await snsVideo(data);
-    return { ...video, key: data.project.key, filename: path.basename(video.file), caption: await snsCaption(data) };
+    return { ...video, key: data.project.key, filename: path.basename(video.file), ...await snsCaption(data) };
   }
 
   const serve = async (request, response, origin) => {
@@ -495,7 +489,8 @@ function miniEditor(workspace, directory) {
         const { size } = await fs.stat(video.file);
         response.setHeader('Content-Type', 'application/json; charset=utf-8');
         response.end(JSON.stringify({ key: video.key, filename, path: video.file, duration: video.duration, size,
-          exported: video.exported, caption: video.caption, uploaded: video.uploaded === true }));
+          exported: video.exported, caption: video.caption,
+          captionNeedsReview: video.captionNeedsReview === true, uploaded: video.uploaded === true }));
         return;
       }
       if (request.method === 'GET' && url === '/mini/export-folder') {

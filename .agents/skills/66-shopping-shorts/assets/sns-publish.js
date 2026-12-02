@@ -14,6 +14,8 @@
   } catch { /* 업로드한 영상은 현재 화면에서 사용할 수 있다. */ }
   let projectKey;
   let checkingEditorVideo = false;
+  let serverCaption;
+  let serverCaptionNeedsReview;
   let uploading = false;
   let activeJobId;
   let requestId = 0;
@@ -594,11 +596,17 @@
       const note = get('duration-note');
       note.dataset.warn = String(video.duration < 15);
       note.textContent = video.duration < 15 ? '현재 영상은 쇼츠 제작 기준인 15초보다 짧아요.' : '';
-      caption.value = editedCaptions.get(key) ?? video.caption;
+      serverCaption = video.caption;
+      serverCaptionNeedsReview = video.captionNeedsReview;
+      caption.value = editedCaptions.get(key) ?? serverCaption;
       get('content').hidden = false;
       get('status').textContent = video.uploaded ? '직접 추가한 MP4예요.' :
         video.exported ? '최근 내보낸 MP4를 불러왔어요.' :
         '제작 완료본을 불러왔어요. 편집한 내용을 올리려면 먼저 MP4를 내보내세요.';
+      if (video.captionNeedsReview && !editedCaptions.has(key)) {
+        get('status').textContent = serverCaption ? '대본에서 가져온 초안이에요. 실제 사용 장면과 구매 전 확인점을 넣어 주세요.' :
+          '실제 사용 장면과 구매 전 확인점을 게시 문구에 입력해 주세요.';
+      }
       showHistory();
       if (video.uploaded) refreshCaptionConnection();
       updateButton();
@@ -620,8 +628,10 @@
       const response = await fetch('/mini/sns', { cache: 'no-store' });
       if (!response.ok) return;
       const video = await response.json();
-      if (video.key === editorKey && video.filename !== filename) await refreshSource();
-    } catch { /* 다른 편집기 탭의 내보내기는 다음 확인 때 반영한다. */ }
+      if (useUpload || video.key !== editorKey) return;
+      if (video.filename !== filename || video.caption !== serverCaption ||
+          video.captionNeedsReview !== serverCaptionNeedsReview) await refreshSource();
+    } catch { /* 다음 확인 때 내보낸 MP4와 게시 문구를 다시 읽는다. */ }
     finally { checkingEditorVideo = false; }
   }
 

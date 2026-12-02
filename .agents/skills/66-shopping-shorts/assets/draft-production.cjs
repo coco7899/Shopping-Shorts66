@@ -5,6 +5,7 @@ const { promisify } = require('node:util');
 const { miniEditor, readBody, readJson, within, validate } = require('./mini-editor-server.cjs');
 const { updateWorkflow } = require('./update-workflow.cjs');
 const { editorRuntime, sessionRoot } = require('./editor-runtime.cjs');
+const { formatPostCaption } = require('./post-caption.cjs');
 
 const execute = promisify(execFile);
 const supportedVoices = new Set(['인준', '현수 경쾌한 톤', '에이바', '엠마', '비비엔', '현수 기본 톤']);
@@ -22,7 +23,7 @@ function productionErrorMessage(error, approved) {
   if (/GmarketSansBold|GmarketSansTTF|font.*(not found|no such file)|No such file or directory.*font/i.test(detail)) {
     return '영상 글꼴 파일을 찾지 못했어요. 기본 글꼴로 바꾸거나 글꼴 파일을 프로젝트 fonts 폴더에 넣어 주세요.';
   }
-  return '영상 제작 중 오류가 났어요. 작업 세션의 제작 로그를 확인해 주세요.';
+  return '영상 제작 중 오류가 났어요. 편집 세션의 제작오류.log를 확인해 주세요.';
 }
 
 function splitCaption(value, maxChars = 12) {
@@ -250,11 +251,9 @@ async function produce(workspace, directory, plan, draft, rows, revision, load) 
     ocrDependencies: runtime.ocrDependencies }));
   await execute(runtime.python, ['-B', '-X', 'utf8', path.join(__dirname, 'produce-short.py'), job],
     { windowsHide: true, timeout: 720_000 });
-  await fs.writeFile(path.join(output, '업로드_문구.md'), [draft.title, '', draft.banner, '',
-    plan.productUrl ? '상품 정보 · ' + plan.productUrl : '', '',
-    '코트라 볼드체 · 대한무역투자진흥공사 https://www.kogl.or.kr/recommend/recommendDivView.do?division=font&recommendIdx=34222',
-    '', ...(plan.tags ?? [])].join('\n'));
   const { edit: renderedEdit } = await readJson(job);
+  const postCaption = formatPostCaption(plan, renderedEdit);
+  if (postCaption) await fs.writeFile(path.join(output, '업로드_문구.md'), postCaption + '\n', 'utf8');
   validate(renderedEdit, data.project);
   await fs.writeFile(path.join(output, 'initial-edit.json'), JSON.stringify(renderedEdit, null, 2));
   updateWorkflow(directory, 'production-done', manifest);
@@ -297,7 +296,9 @@ function draftProduction(workspace, directory, load, voiceRuntimeRestricted = fa
     } catch (error) {
       if (approved) {
         updateWorkflow(directory, 'production-failed');
-        console.error(error.stderr || error.message);
+        const diagnostic = error.stderr || error.message;
+        console.error(diagnostic);
+        await fs.writeFile(path.join(directory, '제작오류.log'), String(diagnostic).slice(-20000), 'utf8').catch(() => {});
       }
       const detail = /ValueError: ((?:\d+번째 내레이션|문장 사이 쉼이|중국어 문구)[^\r\n]+)/.exec(error.stderr ?? '')?.[1];
       const message = detail || productionErrorMessage(error, approved);
