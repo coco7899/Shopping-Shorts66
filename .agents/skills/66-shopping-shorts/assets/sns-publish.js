@@ -175,8 +175,12 @@
     }
     get('ig-options').hidden = !get('instagram').value;
     get('auto').hidden = !connectedAccounts.length;
-    get('connection-status').textContent = connectedAccounts.length ? '게시할 계정을 선택하세요.' :
-      value.connected ? 'Zernio에 연결된 Instagram 또는 TikTok 계정을 추가해 주세요.' : '자동 게시가 꺼져 있어요.';
+    const nextStep = connectedAccounts.length ? '게시할 계정을 선택하세요.' :
+      'Zernio에 Instagram 또는 TikTok 계정을 추가해 주세요.';
+    const connectionStatus = get('connection-status');
+    connectionStatus.dataset.connected = String(value.connected === true);
+    connectionStatus.textContent = value.connected ? 'Zernio API 키가 연결됐어요. ' + nextStep :
+      '자동 게시가 꺼져 있어요.';
     loadCreator();
   }
 
@@ -198,6 +202,7 @@
       }
     } catch (error) {
       get('connect').open = true;
+      get('connection-status').removeAttribute('data-connected');
       get('connection-status').textContent = error.message;
     } finally {
       changingConnection = false;
@@ -700,6 +705,7 @@
     const field = get('key');
     const key = field.value.trim();
     if (!key) {
+      get('connection-status').removeAttribute('data-connected');
       get('connection-status').textContent = 'Zernio API 키를 입력한 뒤 연결 저장을 눌러 주세요.';
       return;
     }
