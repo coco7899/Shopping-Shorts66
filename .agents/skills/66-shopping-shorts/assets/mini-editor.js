@@ -1662,6 +1662,11 @@
     return edit.texts.filter(text => !text.persistent && text.label !== '추가 텍스트');
   }
 
+  function setTextColor(targets, value, group = null) {
+    change(() => { for (const text of targets) text.color = value; }, group);
+    paint();
+  }
+
   function textTargets() {
     const item = edit.texts[activeText];
     return activeText === allCaptions ? narrationCaptions() : item ? [item] : [];
@@ -1712,11 +1717,15 @@
     usedColors.className = 'mini-used-colors';
     usedColors.setAttribute('role', 'group');
     usedColors.setAttribute('aria-label', '영상에서 사용 중인 글자 색상');
+    const captionColor = document.createElement('input');
+    captionColor.type = 'color';
+    captionColor.setAttribute('aria-label', '전체 자막 색상');
     function showTextColors() {
       const first = targets[0].color.toLowerCase();
       const common = targets.every(text => text.color.toLowerCase() === first) ? first : null;
       color.value = first;
       code.value = common?.toUpperCase() ?? '혼합';
+      if (captions.length) captionColor.value = captions[0].color;
       usedColors.replaceChildren(...Array.from(new Set(edit.texts.map(text => text.color.toLowerCase())), value => {
         const chip = button('', () => {
           const restoreFocus = document.activeElement === chip;
@@ -1731,9 +1740,8 @@
       }));
     }
     function applyTextColor(value, group = null) {
-      change(() => { for (const text of targets) text.color = value; }, group);
+      setTextColor(targets, value, group);
       showTextColors();
-      paint();
     }
     showTextColors();
     color.addEventListener('input', () => {
@@ -1750,8 +1758,20 @@
       });
       paint();
     };
+    const sizeField = document.createElement('div');
+    sizeField.append(number('글자 크기(px)', shared('size'), 12, 120, 1, update('size')));
+    if (captions.length) {
+      const captionColors = document.createElement('div');
+      captionColors.className = 'mini-color-value mini-caption-colors';
+      captionColors.append(captionColor, button('모든 자막에 색상 적용', () => {
+        setTextColor(captions, captionColor.value);
+        showTextColors();
+        showStatus('모든 자막에 색상을 적용했어요.');
+      }));
+      sizeField.append(captionColors);
+    }
     form.append(dropdown('글꼴', Object.fromEntries(Object.entries(project.fonts).map(([k, v]) => [k, v.label])), shared('font'), update('font')),
-      number('글자 크기(px)', shared('size'), 12, 120, 1, update('size')), colorField,
+      sizeField, colorField,
       dropdown('스타일', styles, shared('style'), update('style')),
       number('가로 위치(%)', shared('x', 50), 0, 100, 0.001, update('x')),
       number('세로 위치(%)', shared('y'), 0, 100, 0.001, update('y')));
