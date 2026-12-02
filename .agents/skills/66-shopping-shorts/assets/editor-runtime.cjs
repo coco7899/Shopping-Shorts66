@@ -34,6 +34,7 @@ function editorRuntime(workspace) {
     ffmpeg: process.env.SHOPPING_SHORTS_FFMPEG ||
       available(legacyTools && path.join(legacyTools, 'ffmpeg.exe'), projectFfmpeg) || 'ffmpeg',
     voiceDependencies: legacyTools && path.join(legacyTools, 'deps'),
+    ocrDependencies: available(path.join(workspace, '.shopping-shorts-ocr')),
     gmarket: available(path.join(fonts, 'GmarketSansTTFBold.ttf'), hasExistingLayout &&
       path.join(skillParent, '쿠팡쇼츠_9738833770', '_work', 'fonts', 'GmarketSansTTFBold.ttf'),
       path.join(__dirname, 'fonts', 'GmarketSansBold.otf'),

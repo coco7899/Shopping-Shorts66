@@ -136,6 +136,12 @@ def verify_narration_pauses(ff, output, duration):
 
 def produce(job, scratch):
     ff = job["ffmpeg"]
+    cleaner_script = Path(__file__).with_name("chinese-overlays.py")
+    cleaner_spec = importlib.util.spec_from_file_location("chinese_overlays", cleaner_script)
+    cleaner_module = importlib.util.module_from_spec(cleaner_spec)
+    cleaner_spec.loader.exec_module(cleaner_module)
+    cleaner = cleaner_module.ChineseOverlayCleaner(job.get("ocrDependencies"))
+    text_report = {}
     for cut in job["sourceCuts"]:
         video = scratch / (cut["id"] + ".mp4")
         frames = round(cut["length"] * 30)
@@ -145,7 +151,10 @@ def produce(job, scratch):
             f"tpad=stop_mode=clone:stop_duration=0.3,{cut['framing']},setsar=1",
             "-an", "-frames:v", frames, "-c:v", "libx264", "-preset", "fast",
             "-crf", 18, "-pix_fmt", "yuv420p", video)
+        text_report[cut["id"]] = cleaner.clean(ff, video)
         video.replace(job["files"][cut["id"]])
+    report = Path(job["output"]).with_name("중국어문구검수.json")
+    report.write_text(json.dumps(text_report, indent=2), encoding="utf-8")
 
     if job["edit"]["audio"]:
         rows = job["rows"]

@@ -246,9 +246,10 @@ async function produce(workspace, directory, plan, draft, rows, revision, load) 
   await fs.writeFile(job, JSON.stringify({ rows, duration, sourceCuts: cuts, files, edit: data.edit,
     graphics: data.project.graphics, videoTop: data.project.videoTop, voiceName: draft.voice,
     output: path.join(output, metadata.master), cover: path.join(output, '대표이미지.jpg'),
-    ffmpeg: runtime.ffmpeg, voiceDependencies: runtime.voiceDependencies }));
+    ffmpeg: runtime.ffmpeg, voiceDependencies: runtime.voiceDependencies,
+    ocrDependencies: runtime.ocrDependencies }));
   await execute(runtime.python, ['-B', '-X', 'utf8', path.join(__dirname, 'produce-short.py'), job],
-    { windowsHide: true, timeout: 240_000 });
+    { windowsHide: true, timeout: 720_000 });
   await fs.writeFile(path.join(output, '업로드_문구.md'), [draft.title, '', draft.banner, '',
     plan.productUrl ? '상품 정보 · ' + plan.productUrl : '', '',
     '코트라 볼드체 · 대한무역투자진흥공사 https://www.kogl.or.kr/recommend/recommendDivView.do?division=font&recommendIdx=34222',
@@ -298,7 +299,7 @@ function draftProduction(workspace, directory, load, voiceRuntimeRestricted = fa
         updateWorkflow(directory, 'production-failed');
         console.error(error.stderr || error.message);
       }
-      const detail = /ValueError: ((?:\d+번째 내레이션|문장 사이 쉼이)[^\r\n]+)/.exec(error.stderr ?? '')?.[1];
+      const detail = /ValueError: ((?:\d+번째 내레이션|문장 사이 쉼이|중국어 문구)[^\r\n]+)/.exec(error.stderr ?? '')?.[1];
       const message = detail || productionErrorMessage(error, approved);
       response.writeHead(409).end(JSON.stringify({ message }));
     } finally {
