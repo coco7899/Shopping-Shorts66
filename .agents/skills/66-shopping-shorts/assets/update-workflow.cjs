@@ -14,7 +14,8 @@ const transitions = {
   'login-needed': [{ login: 'active' }, '인앱에서 샤오홍슈 로그인을 해주세요.'],
   'login-done': [{ login: 'done' }, '샤오홍슈에서 기준 영상을 열고 ‘찾아’를 입력해 주세요.'],
   'search-start': [{ search: 'active' }, '기준 영상과 같은 상품의 다른 영상을 찾고 있어요.'],
-  'search-done': [{ search: 'done' }, '후보 영상을 확인했어요. 사용할 영상과 상품 링크를 보내주세요.'],
+  'search-results-ready': [{}, '후보 영상을 열어뒀어요. 사용할 MP4와 상품 링크를 보내주세요.'],
+  'search-done': [{ search: 'done' }, '영상과 상품 링크를 받았어요. 쇼츠에 사용할 목소리를 골라 주세요.'],
   'use-provided': [{ login: 'skipped', search: 'skipped' }, '보내주신 자료로 쇼츠 제작을 준비하고 있어요.'],
   'design-start': [{ design: 'active' }, '쇼츠에 사용할 목소리를 골라 주세요.'],
   'design-done': [{ design: 'done' }, '목소리를 정했어요. 영상과 상품을 확인할 차례예요.'],
@@ -63,7 +64,7 @@ function readDraft(draft, revision) {
   return { ...draft, cta: draft.cta?.trim() || defaultCta, revision };
 }
 
-function updateWorkflow(directory, event, draftFile) {
+function updateWorkflow(directory, event, draftFile, productLink, ...additionalSources) {
   const workspace = fs.realpathSync(workspaceRoot());
   const session = fs.realpathSync(directory);
   const relative = path.relative(workspace, session);
@@ -87,7 +88,25 @@ function updateWorkflow(directory, event, draftFile) {
   }
   const status = Object.fromEntries(stages.map(stage => [stage, workflow.stages?.[stage] ?? 'waiting']));
   if (event === 'search-start' && status.login !== 'done') throw new Error('로그인 확인이 필요합니다.');
-  if (event === 'search-done' && status.search !== 'active') throw new Error('영상 검색 진행 상태가 필요합니다.');
+  if (['search-results-ready', 'search-done'].includes(event) && status.search !== 'active') {
+    throw new Error('영상 검색 진행 상태가 필요합니다.');
+  }
+  if (event === 'search-done') {
+    const sources = [draftFile, ...additionalSources].map(file => {
+      const source = file && fs.existsSync(file) ? fs.realpathSync(file) : '';
+      const info = source && fs.statSync(source);
+      if (!info || path.dirname(source) !== path.join(session, '원본영상') ||
+          path.extname(source).toLowerCase() !== '.mp4' || !info.isFile() || !info.size) {
+        throw new Error('이 작업의 원본영상 폴더에 사용할 MP4를 먼저 추가해 주세요.');
+      }
+      return path.relative(session, source);
+    });
+    const url = URL.canParse(productLink) ? new URL(productLink) : null;
+    if (!url || !['https:', 'http:'].includes(url.protocol) || url.username || url.password) {
+      throw new Error('사용할 상품 링크를 함께 보내주세요.');
+    }
+    workflow.sourceIntake = { videos: sources, productUrl: productLink.trim() };
+  }
   if ((event === 'draft-start' || event === 'draft-ready') &&
       (status.design !== 'done' || status.materials !== 'done')) {
     throw new Error('목소리·디자인 결정과 영상·상품 확인이 필요합니다.');
@@ -127,6 +146,7 @@ function updateWorkflow(directory, event, draftFile) {
     Object.assign(status, changes);
   }
   if (event === 'design-done' && status.materials === 'waiting') status.materials = 'active';
+  if (event === 'search-done' && status.design === 'waiting') status.design = 'active';
   if (event === 'draft-ready' || (event === 'draft-approved' && draftFile)) {
     workflow.draft = readDraft(draftFile, (workflow.draft?.revision ?? 0) + 1);
   }

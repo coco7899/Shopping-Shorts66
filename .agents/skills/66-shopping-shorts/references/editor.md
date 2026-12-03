@@ -30,15 +30,15 @@ Codex는 프로젝트 안 `작업세션`에 대화별 폴더를 만들고 스킬
 이미 시작한 작업에서 1단계 버튼을 누르면 고른 제작 방식의 새 세션을 열고 이전 작업을 보관한다. 자료가 오면 현재 편집기 주소를 각 세션의 `preview-url.txt`와 대조하고 해당 폴더의 `workflow.json`을 사용한다.
 
 ```text
-node "<update-workflow.cjs 절대 경로>" "<이 채팅의 작업 폴더>" <이벤트> ["<대본 JSON 경로>"]
+node "<update-workflow.cjs 절대 경로>" "<이 채팅의 작업 폴더>" <이벤트> ["<이벤트에 필요한 파일 경로>"]
 ```
 
 | 단계 | 시작 이벤트 | 완료 이벤트 |
 | --- | --- | --- |
 | 제작 방식 선택 | `source-needed` | `source-rednote`, `source-celebrity`, 또는 자료를 바로 받은 경우 `use-provided` |
 | 샤오홍슈 로그인 | `login-needed` 로그인 안내를 표시할 때 | `login-done` 사용자 답변이나 인앱 화면으로 로그인 완료를 확인했을 때 |
-| 상품 영상 찾기 | `search-start` 로그인 후 `찾아`를 받고 실제 검색을 시작할 때 | `search-done` 후보 확인을 마치고 비교 탭을 열어뒀을 때 |
-| 목소리선택 | `design-start` 샘플을 제공하거나 선택을 기다릴 때 | `design-done` 목소리를 선택해 영상·상품 확인으로 넘어갈 때 |
+| 상품 영상 찾기 | `search-start` 로그인 후 실제 검색을 시작할 때. 비교 탭이 열리면 `search-results-ready`를 기록한다. | `search-done "<MP4 경로>" "<상품 링크>" ["<추가 MP4 경로>" …]` 사용할 MP4를 세션의 `원본영상`에 넣고 링크와 함께 접수할 때. 영상과 링크는 5단계에서 대조한다. |
+| 목소리선택 | 샤오홍슈는 `search-done`이 4단계를 함께 시작한다. 다른 방식은 샘플을 제공할 때 `design-start`를 사용한다. | `design-done` 목소리를 선택해 영상·상품 확인으로 넘어갈 때 |
 | 영상·상품 확인 | `materials-start` 영상 및 상품 정보를 확인할 때 | `materials-done` 영상과 상품을 대조하고 대본에 쓸 근거를 정리했을 때 |
 | 대본 검수 | `draft-start` 새 대본 또는 수정본 작성 시, `draft-ready` 최신 대본을 편집기에 표시할 때 | `draft-approved` 편집기에서 **위 대본으로 진행**을 누르거나 명시적 채팅 승인을 받았을 때 |
 | 영상 제작·검수 | `production-start` 승인 후 영상 제작을 시작할 때 | `production-done` 최종 MP4·대표 JPG·업로드 문구를 저장하고 검수를 마쳤을 때 |
