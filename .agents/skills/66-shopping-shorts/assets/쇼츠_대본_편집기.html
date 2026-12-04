@@ -329,10 +329,10 @@
     .mini-block > summary { margin: 0; cursor: pointer; }
     .mini-block > summary::marker { color: #874919; }
     .mini-block[open] > summary { margin-bottom: 8px; }
-    .mini-text-block { border-inline-start: 4px solid #527496; }
+    .mini-text-block { border-inline-start: 4px solid #527496; scroll-margin-top: 12px; }
     .mini-sticker-block { border-inline-start: 4px solid #8168a1; }
     .mini-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
-    .mini-align, .mini-text-actions { display: flex; gap: 6px; }
+    .mini-align { display: flex; gap: 6px; }
     .mini-preview .mini-object-controls, .mini-preview .mini-output { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
     .mini-object-controls select { flex: 1; min-width: 0; }
     .mini-output { flex-wrap: wrap; }
@@ -400,10 +400,98 @@
     .mini-lane[data-track="audio"] .mini-clip-label { background: inherit; padding: 0 3px; }
     .mini-form { display: grid; gap: 8px; grid-template-columns: repeat(3, minmax(0,1fr)); }
     .mini-form label { display: grid; gap: 3px; align-content: start; }
-    .mini-form .wide { grid-column: 1 / -1; }
+    .mini-text-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+    .mini-text-head h3 { margin: 0; }
+    .mini-text-head button { min-height: 40px; padding: 6px 10px; font-size: 13px; }
+    .mini-text-picker {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto auto;
+      align-items: end;
+      gap: 6px;
+      margin: 10px 0;
+    }
+    .mini-text-picker label, .mini-text-format label, .mini-text-fields label, .mini-text-content {
+      display: grid;
+      gap: 4px;
+      min-width: 0;
+    }
+    .mini-text-picker label, .mini-text-form label { font-size: 13px; font-weight: 700; }
+    .mini-text-picker select, .mini-text-form :is(input, select, textarea) { min-width: 0; font-size: 14px; font-weight: 400; }
+    .mini-text-picker select, .mini-text-form :is(input[type="number"], select) {
+      min-height: 42px;
+      padding: 7px 8px;
+    }
+    .mini-text-note { margin: 8px 0; padding: 6px 9px; border-radius: 6px; background: #f2f6fa; }
+    .mini-text-form { display: grid; gap: 10px; min-width: 0; }
+    .mini-text-content textarea { min-height: 48px; padding: 8px 10px; background: #f9fbfd; }
+    .mini-text-format {
+      display: grid;
+      grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto;
+      align-items: end;
+      gap: 8px;
+    }
+    .mini .mini-bold-toggle { font-size: 17px; font-weight: 800; }
+    .mini .mini-text-color, .mini .mini-text-color > label { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .mini-text-color .mini-used-colors { margin: 0; padding: 3px; }
+    .mini-text-group { display: grid; gap: 8px; padding-block-start: 10px; border-block-start: 1px solid #e1e8f0; }
+    .mini-text-effects { display: flex; flex-wrap: wrap; gap: 6px; }
+    .mini-effect-toggle {
+      display: inline-flex;
+      flex: 1 0 auto;
+      justify-content: center;
+      align-items: center;
+      gap: 5px;
+      min-height: 40px;
+      padding: 6px 8px;
+      font-size: 13px;
+      line-height: 1.2;
+    }
+    .mini-effect-toggle svg {
+      flex: none;
+      width: 16px;
+      height: 16px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.7;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    .mini-effect-toggle .mini-toggle-mixed { font-size: 11px; font-weight: 500; }
+    .mini-bold-toggle[aria-pressed="true"], .mini-effect-toggle[aria-pressed="true"], #mini-all-captions[aria-pressed="true"] { background: #17365d; border-color: #17365d; color: #fff; }
+    .mini-bold-toggle[aria-pressed="mixed"], .mini-effect-toggle[aria-pressed="mixed"] { border-style: dashed; background: #f0f5fa; }
+    .mini-text-settings {
+      min-width: 0;
+      border: 1px solid #dfe7ef;
+      border-radius: 7px;
+      background: #f8fafc;
+    }
+    .mini-text-settings summary {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      min-height: 38px;
+      padding: 6px 10px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      list-style: none;
+    }
+    .mini-text-settings summary::-webkit-details-marker { display: none; }
+    .mini-text-settings summary::after {
+      content: "";
+      flex: none;
+      width: 6px;
+      height: 6px;
+      border: solid #527496;
+      border-width: 0 1.5px 1.5px 0;
+      transform: rotate(45deg);
+    }
+    .mini-text-settings[open] summary::after { transform: rotate(225deg); }
+    .mini-text-settings summary:focus-visible { outline: 2px solid #32669a; outline-offset: 2px; border-radius: 7px; }
+    .mini-text-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; padding: 2px 10px 10px; }
     .mini a { color: #17365d; font-weight: 700; }
     .mini-color-value, .mini-used-colors { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-    .mini-caption-colors { margin-top: 6px; }
     .mini .mini-color-value input { width: 36px; height: 32px; padding: 2px; cursor: pointer; }
     .mini-color-value output { font-variant-numeric: tabular-nums; font-size: 12px; }
     .mini-sticker-options { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 8px 0; }
@@ -600,7 +688,7 @@
     <p id="mini-loading" class="intro" hidden>편집 소스를 불러오는 중이에요.</p>
     <div class="mini-layout" id="mini-layout" hidden>
       <div class="mini-preview">
-        <canvas id="mini-canvas" width="720" height="1280" tabindex="0" aria-label="9대16 영상 미리보기. 개체를 끌어 옮기고 모서리를 끌어 크기를 조절할 수 있어요."></canvas>
+        <canvas id="mini-canvas" width="720" height="1280" tabindex="0" aria-label="9대16 영상 미리보기. Ctrl을 누른 채 여러 개체를 선택할 수 있어요. 개체를 끌어 옮기고 모서리를 끌어 크기를 조절할 수 있어요."></canvas>
         <div class="mini-controls"><button type="button" id="mini-play">재생</button><output class="mini-time" id="mini-time">0.00 / 0.00초</output></div>
         <div class="mini-align" id="mini-align" role="group" aria-label="글자 가로 정렬">
           <button type="button" class="mini-icon-button" data-align="left" aria-label="글자 왼쪽 정렬" title="글자 왼쪽 정렬"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 10h10M4 15h16M4 20h10"/></svg></button>
@@ -677,10 +765,23 @@
           <ul id="mini-caption-list" class="mini-caption-list" role="list" aria-labelledby="mini-caption-title"></ul>
           <p id="mini-caption-empty" class="sns-note" hidden>편집할 자막이 없어요.</p>
         </details>
-        <section class="mini-block mini-text-block">
-        <h3>텍스트</h3>
-        <div class="mini-controls"><label for="mini-text-select">편집할 글자</label><select id="mini-text-select"></select><div class="mini-text-actions"><button type="button" id="mini-add-text">텍스트 추가</button><button type="button" id="mini-remove-text">텍스트 삭제</button></div></div>
-        <div id="mini-text-controls"></div>
+        <section class="mini-block mini-text-block" id="mini-text-panel" aria-labelledby="mini-text-title">
+          <div class="mini-text-head">
+            <h3 id="mini-text-title">텍스트</h3>
+            <button type="button" id="mini-all-captions" aria-pressed="false" disabled>전체 자막 일괄 편집</button>
+          </div>
+          <div class="mini-text-picker">
+            <label>편집할 글자<select id="mini-text-select"></select></label>
+            <button type="button" class="mini-icon-button" id="mini-add-text" aria-label="텍스트 추가" title="텍스트 추가">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+            </button>
+            <button type="button" class="mini-icon-button" id="mini-remove-text" aria-label="텍스트 삭제" title="텍스트 삭제">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13M10 11v5m4-5v5"/></svg>
+            </button>
+          </div>
+          <p class="sns-note mini-text-note" id="mini-caption-batch-note" hidden>미리보기에서 자막을 끌면 전체 자막이 같은 위치로 이동해요.</p>
+          <p class="sns-note mini-text-note" id="mini-object-group-note" hidden role="status"></p>
+          <div id="mini-text-controls"></div>
         </section>
         <section class="mini-block mini-sticker-block" aria-labelledby="mini-sticker-title">
           <h3 id="mini-sticker-title">스티커</h3>

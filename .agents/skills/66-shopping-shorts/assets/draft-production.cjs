@@ -160,8 +160,10 @@ function applyDesign(data, design, length) {
     const style = item.persistent ? saved.texts.find(text => text.persistent && text.label === item.label) :
       captions[index - 3] ?? captions[0];
     if (!style) return item;
-    const { x, y, size, color, align, scale, strokeColor, strokeWidth, z, font } = style;
-    return { ...item, x, y, size, color, align, scale, strokeColor, strokeWidth, z,
+    const { x, y, size, color, align, scale, bold, strokeColor, strokeWidth, strokeEnabled, effectColor,
+      shadowEnabled, shadowColor, glowEnabled, glowColor, z, font } = style;
+    return { ...item, x, y, size, color, align, scale, bold, strokeColor, strokeWidth, strokeEnabled, effectColor,
+      shadowEnabled, shadowColor, glowEnabled, glowColor, z,
       font: Object.hasOwn(data.project.fonts, font) ? font : item.font, style: style.style };
   });
   for (const item of saved.texts.filter(item => item.persistent && !edit.texts.some(text => text.label === item.label))) {

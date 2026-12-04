@@ -64,17 +64,27 @@ def draw_text(item, font_file, destination):
     positions = [(center_x, center + (index - (len(lines) - 1) / 2) * gap) for index in range(len(lines))]
     anchor = {"left": "lm", "center": "mm", "right": "rm"}[item.get("align", "center")]
     style = item["style"]
-    if style in ("shadow", "glow"):
+    stroke_width = item.get("strokeWidth", 4) if item.get("strokeEnabled", style in ("outline", "glow")) else 0
+    outline = max(1, int(stroke_width * scale / 2 + .5)) if stroke_width > 0 else 0
+    bold_radius = max(1, int(font.size * .04 + .5)) if item.get("bold") else 0
+    for name, color, offset, blur in (("glow", "#ffc027", 0, 8), ("shadow", "#000000", 3, 5)):
+        if not item.get(name + "Enabled", style == name):
+            continue
+        legacy_color = item.get("effectColor", color) if style == name else color
+        effect_color = item.get(name + "Color", legacy_color)
         shadow = Image.new("RGBA", canvas.size)
         shadow_draw = ImageDraw.Draw(shadow)
         for (x, y), line in zip(positions, lines):
-            shadow_draw.text((x, y + (3 * scale if style == "shadow" else 0)), line, anchor=anchor, font=font,
-                             fill="#000000" if style == "shadow" else "#ffc027", stroke_width=round(5 * scale))
-        canvas.alpha_composite(shadow.filter(ImageFilter.GaussianBlur((5 if style == "shadow" else 8) * scale)))
+            shadow_draw.text((x, y + offset * scale), line, anchor=anchor, font=font,
+                             fill=effect_color, stroke_width=int(5 * scale + .5) + bold_radius)
+        canvas.alpha_composite(shadow.filter(ImageFilter.GaussianBlur(blur * scale)))
     for position, line in zip(positions, lines):
-        draw.text(position, line, anchor=anchor, font=font, fill=item["color"],
-                  stroke_width=round(item.get("strokeWidth", 4) * scale / 2) if style in ("outline", "glow") else 0,
-                  stroke_fill=item.get("strokeColor", "#38230c"))
+        if outline:
+            draw.text(position, line, anchor=anchor, font=font, fill=item["color"], stroke_width=outline + bold_radius,
+                      stroke_fill=item.get("strokeColor", "#38230c"))
+        if bold_radius or not outline:
+            draw.text(position, line, anchor=anchor, font=font, fill=item["color"], stroke_width=bold_radius,
+                      stroke_fill=item["color"])
     canvas.save(destination)
 
 

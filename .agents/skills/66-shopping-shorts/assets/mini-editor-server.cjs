@@ -60,8 +60,15 @@ function validate(edit, project) {
         !/^#[a-f\d]{6}$/i.test(text.color) || !inRange(text.size, 12, 120) ||
         (text.x !== undefined && !inRange(text.x, 0, 100)) ||
         (text.scale !== undefined && !inRange(text.scale, .25, 4)) ||
+        (text.bold !== undefined && typeof text.bold !== 'boolean') ||
+        (text.strokeEnabled !== undefined && typeof text.strokeEnabled !== 'boolean') ||
+        (text.shadowEnabled !== undefined && typeof text.shadowEnabled !== 'boolean') ||
+        (text.glowEnabled !== undefined && typeof text.glowEnabled !== 'boolean') ||
         (text.strokeWidth !== undefined && !inRange(text.strokeWidth, 0, 24)) ||
         (text.strokeColor !== undefined && !/^#[a-f\d]{6}$/i.test(text.strokeColor)) ||
+        (text.effectColor !== undefined && !/^#[a-f\d]{6}$/i.test(text.effectColor)) ||
+        (text.shadowColor !== undefined && !/^#[a-f\d]{6}$/i.test(text.shadowColor)) ||
+        (text.glowColor !== undefined && !/^#[a-f\d]{6}$/i.test(text.glowColor)) ||
         !validLayer(text.z) ||
         (text.align !== undefined && !['left', 'center', 'right'].includes(text.align)) ||
         !inRange(text.y, 0, 100) || !inRange(text.start, 0, 120) ||
