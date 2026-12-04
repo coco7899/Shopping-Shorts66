@@ -304,13 +304,13 @@
       .sns-history-row > strong, .sns-history-controls { grid-column: 1 / -1; }
       .sns-history-channels:last-child { grid-column: 1 / -1; }
     }
-    .mini-layout { display: grid; grid-template-columns: minmax(180px, 260px) minmax(0, 1fr); gap: 24px; margin-top: 16px; }
+    .mini-layout { display: grid; grid-template-columns: minmax(240px, 360px) minmax(0, 1fr); gap: 24px; margin-top: 16px; }
     .mini-preview {
       position: sticky;
       top: 12px;
       z-index: 7;
       align-self: start;
-      width: min(100%, max(112px, calc((100dvh - 195px) * .5625)));
+      width: min(100%, max(220px, calc((100dvh - 195px) * .5625)));
       min-width: 0;
       margin-inline: auto;
       padding: 10px;
@@ -320,6 +320,9 @@
     }
     .mini canvas { display: block; width: 100%; aspect-ratio: 9 / 16; background: #111827; border-radius: 10px; }
     #mini-canvas { touch-action: pinch-zoom; }
+    .mini-preview-scrub { display: block; width: 100%; margin: 5px 0 0; }
+    .mini-preview-scrub input { display: block; width: 100%; margin: 0; padding: 0; accent-color: #c9510d; cursor: pointer; }
+    .mini-preview-scrub input:disabled { cursor: default; opacity: .55; }
     .mini-workspace { display: grid; gap: 12px; min-width: 0; }
     .mini-block { min-width: 0; padding: 12px 14px; border: 1px solid #d5e0eb; border-radius: 10px; }
     .mini-block h3, .mini-block > summary { margin: 0 0 8px; font-size: 16px; font-weight: 700; }
@@ -403,6 +406,9 @@
     .mini-text-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
     .mini-text-head h3 { margin: 0; }
     .mini-text-head button { min-height: 40px; padding: 6px 10px; font-size: 13px; }
+    .mini-text-head #mini-all-captions { color: #302400; background: #ffd54f; border-color: #c39b22; font-weight: 700; }
+    .mini-text-head #mini-all-captions:not(:disabled):hover { background: #ffca28; border-color: #a98212; }
+    .mini-text-head #mini-all-captions:disabled { color: #665a37; background: #f4e6b5; border-color: #d8c98f; }
     .mini-text-picker {
       display: grid;
       grid-template-columns: minmax(0, 1fr) auto auto;
@@ -434,7 +440,17 @@
     .mini .mini-text-color, .mini .mini-text-color > label { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
     .mini-text-color .mini-used-colors { margin: 0; padding: 3px; }
     .mini-text-group { display: grid; gap: 8px; padding-block-start: 10px; border-block-start: 1px solid #e1e8f0; }
-    .mini-text-effects { display: flex; flex-wrap: wrap; gap: 6px; }
+    .mini-effect-cards { display: grid; gap: 8px; }
+    .mini-effect-card { min-width: 0; padding: 8px; border: 1px solid #dfe7ef; border-radius: 8px; background: #fff; }
+    .mini-effect-controls { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; gap: 6px; padding: 7px 0 1px; }
+    .mini-effect-controls > label { min-width: 0; gap: 3px; font-size: 11px; }
+    .mini-effect-controls input[type="number"] { min-height: 28px; padding: 2px 4px; font-size: 12px; }
+    .mini-effect-controls .mini-color-value { gap: 2px; }
+    .mini-effect-controls .mini-color-value input { width: 20px; height: 24px; }
+    .mini-effect-controls .mini-color-value output { font-size: 9px; }
+    .mini-effect-range { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 4px; font-size: 11px; font-weight: 700; }
+    .mini-effect-range output { color: #475e75; font-size: 10px; font-variant-numeric: tabular-nums; }
+    .mini-effect-range input[type="range"] { grid-column: 1 / -1; width: 100%; min-width: 0; padding: 0; border: 0; accent-color: #32669a; }
     .mini-effect-toggle {
       display: inline-flex;
       flex: 1 0 auto;
@@ -457,7 +473,9 @@
       stroke-linejoin: round;
     }
     .mini-effect-toggle .mini-toggle-mixed { font-size: 11px; font-weight: 500; }
-    .mini-bold-toggle[aria-pressed="true"], .mini-effect-toggle[aria-pressed="true"], #mini-all-captions[aria-pressed="true"] { background: #17365d; border-color: #17365d; color: #fff; }
+    .mini-effect-card .mini-effect-toggle { width: 100%; justify-content: flex-start; }
+    .mini-effect-card .mini-effect-toggle[aria-pressed="false"] { background: #f7f9fc; color: #334b63; }
+    .mini-bold-toggle[aria-pressed="true"], .mini-effect-toggle[aria-pressed="true"] { background: #17365d; border-color: #17365d; color: #fff; }
     .mini-bold-toggle[aria-pressed="mixed"], .mini-effect-toggle[aria-pressed="mixed"] { border-style: dashed; background: #f0f5fa; }
     .mini-text-settings {
       min-width: 0;
@@ -533,6 +551,7 @@
     .mini-caption-inline { margin: 0 0 12px; padding: 10px; border: 1px solid #e8d4a8; border-radius: 8px; background: #fff9ed; }
     .mini-caption-inline textarea { min-height: 52px; }
     .mini-caption-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+    .mini-caption-bulk-note { margin: 4px 0 8px; }
     .mini-caption-item { min-width: 0; }
     .mini-caption-item textarea { box-sizing: border-box; width: 100%; min-height: 34px; padding: 5px 10px; line-height: 1.4; }
     @supports (field-sizing: content) {
@@ -689,6 +708,7 @@
     <div class="mini-layout" id="mini-layout" hidden>
       <div class="mini-preview">
         <canvas id="mini-canvas" width="720" height="1280" tabindex="0" aria-label="9대16 영상 미리보기. Ctrl을 누른 채 여러 개체를 선택할 수 있어요. 개체를 끌어 옮기고 모서리를 끌어 크기를 조절할 수 있어요."></canvas>
+        <label class="mini-preview-scrub"><input id="mini-preview-scrubber" type="range" min="0" max="0" step="0.033333" value="0" aria-label="미리보기 재생 위치" disabled></label>
         <div class="mini-controls"><button type="button" id="mini-play">재생</button><output class="mini-time" id="mini-time">0.00 / 0.00초</output></div>
         <div class="mini-align" id="mini-align" role="group" aria-label="글자 가로 정렬">
           <button type="button" class="mini-icon-button" data-align="left" aria-label="글자 왼쪽 정렬" title="글자 왼쪽 정렬"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 10h10M4 15h16M4 20h10"/></svg></button>
@@ -702,16 +722,7 @@
         <div class="mini-output">
           <button type="button" class="primary" id="mini-export">MP4 내보내기</button>
           <output id="mini-export-result" aria-live="polite"></output>
-          <button type="button" id="mini-open-folder" aria-haspopup="dialog" aria-controls="mini-folder-dialog">폴더 열기</button>
-          <dialog id="mini-folder-dialog" class="mini-folder-dialog" aria-labelledby="mini-folder-title">
-            <h3 id="mini-folder-title">편집결과</h3>
-            <p id="mini-folder-status" class="status" role="status"></p>
-            <ul id="mini-folder-list" class="mini-folder-list" aria-label="저장된 MP4" hidden></ul>
-            <form method="dialog" class="mini-folder-actions">
-              <button type="button" id="mini-open-explorer">탐색기에서 열기</button>
-              <button type="submit" autofocus>닫기</button>
-            </form>
-          </dialog>
+          <button type="button" id="mini-open-folder">폴더 열기</button>
         </div>
       </div>
       <div class="mini-workspace">
@@ -762,14 +773,16 @@
         </details>
         <details class="mini-block mini-caption-panel" id="mini-caption-panel">
           <summary id="mini-caption-title">전체 자막</summary>
+          <p class="sns-note mini-caption-bulk-note">각 문구를 바로 고치면 해당 자막에 반영돼요. Enter로 커서 위치에서 자막을 나눌 수 있어요.</p>
           <ul id="mini-caption-list" class="mini-caption-list" role="list" aria-labelledby="mini-caption-title"></ul>
           <p id="mini-caption-empty" class="sns-note" hidden>편집할 자막이 없어요.</p>
         </details>
         <section class="mini-block mini-text-block" id="mini-text-panel" aria-labelledby="mini-text-title">
           <div class="mini-text-head">
             <h3 id="mini-text-title">텍스트</h3>
-            <button type="button" id="mini-all-captions" aria-pressed="false" disabled>전체 자막 일괄 편집</button>
+            <button type="button" id="mini-all-captions" disabled>전체 적용</button>
           </div>
+          <p class="sns-note mini-text-note" id="mini-caption-style-note">기준 자막을 선택한 뒤 누르면 그 자막의 스타일을 전체 자막에 적용해요.</p>
           <div class="mini-text-picker">
             <label>편집할 글자<select id="mini-text-select"></select></label>
             <button type="button" class="mini-icon-button" id="mini-add-text" aria-label="텍스트 추가" title="텍스트 추가">
@@ -779,7 +792,6 @@
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13M10 11v5m4-5v5"/></svg>
             </button>
           </div>
-          <p class="sns-note mini-text-note" id="mini-caption-batch-note" hidden>미리보기에서 자막을 끌면 전체 자막이 같은 위치로 이동해요.</p>
           <p class="sns-note mini-text-note" id="mini-object-group-note" hidden role="status"></p>
           <div id="mini-text-controls"></div>
         </section>

@@ -26,7 +26,11 @@
   const textHasGlow = item => item.glowEnabled ?? (item.style === 'glow');
   const textShadowColor = item => item.shadowColor ?? (item.style === 'shadow' ? item.effectColor : null) ?? '#000000';
   const textGlowColor = item => item.glowColor ?? (item.style === 'glow' ? item.effectColor : null) ?? '#ffc027';
-  const allCaptions = -1;
+  const textOpacity = (item, key) => Math.max(0, Math.min(100, Number(item[key] ?? 100)));
+  const colorWithOpacity = (color, opacity) => {
+    const match = /^#([\da-f]{2})([\da-f]{2})([\da-f]{2})$/i.exec(color);
+    return match ? `rgba(${parseInt(match[1], 16)}, ${parseInt(match[2], 16)}, ${parseInt(match[3], 16)}, ${opacity / 100})` : color;
+  };
   const isNarrationCaption = item => !item.persistent && item.label !== '추가 텍스트';
   const captionRows = new WeakMap();
   const stickerLabels = { rectangle: '사각형', circle: '동그라미', star: '별' };
@@ -205,7 +209,26 @@
       const area = selectedObjectArea();
       if (area) paintBox(area);
     }
+    if (objectDrag && !objectDrag.resize && (objectDrag.snapX || objectDrag.snapY)) {
+      const pixel = canvas.width / Math.max(1, canvas.clientWidth);
+      ctx.save();
+      ctx.strokeStyle = 'rgba(72, 230, 215, .9)';
+      ctx.lineWidth = pixel * 1.5;
+      ctx.setLineDash([pixel * 8, pixel * 6]);
+      ctx.beginPath();
+      if (objectDrag.snapX) { ctx.moveTo(360, 0); ctx.lineTo(360, 1280); }
+      if (objectDrag.snapY) { ctx.moveTo(0, 640); ctx.lineTo(720, 640); }
+      ctx.stroke();
+      ctx.restore();
+    }
     refreshLayerButtons(layers);
+  }
+
+  function snapToCenter(value, axis) {
+    const coordinate = value * (axis === 'x' ? 7.2 : 12.8);
+    const center = axis === 'x' ? 360 : 640;
+    const tolerance = 24 * canvas.width / Math.max(1, canvas.clientWidth);
+    return Math.abs(coordinate - center) <= tolerance ? { value: 50, snapped: true } : { value, snapped: false };
   }
 
   function paintDesign(item, index) {
@@ -244,16 +267,20 @@
     const boldRadius = item.bold ? Math.max(1, Math.round(size * .04)) : 0;
     const inkPadding = outlineRadius + boldRadius;
     const effects = [];
-    if (textHasGlow(item)) effects.push({ color: textGlowColor(item), blur: 14, offset: 0 });
-    if (textHasShadow(item)) effects.push({ color: textShadowColor(item), blur: 8, offset: 3 });
+    if (textHasGlow(item)) effects.push({ color: colorWithOpacity(textGlowColor(item), textOpacity(item, 'glowOpacity')), blur: 14, offsetX: 0, offsetY: 0 });
+    if (textHasShadow(item)) {
+      const angle = (Number(item.shadowAngle ?? 90) % 360) * Math.PI / 180;
+      effects.push({ color: colorWithOpacity(textShadowColor(item), textOpacity(item, 'shadowOpacity')),
+        blur: 8, offsetX: Math.cos(angle) * 3, offsetY: Math.sin(angle) * 3 });
+    }
     const rows = lines.map((line, row) => ({
       line, y: centerY + (row - (lines.length - 1) / 2) * size * 1.22,
     }));
     for (const effect of effects) {
       ctx.save();
       // Shift the glyph off-canvas and put only its shadow back in the preview.
-      ctx.shadowOffsetX = canvas.width * 3;
-      ctx.shadowOffsetY = effect.offset * scale;
+      ctx.shadowOffsetX = canvas.width * 3 + effect.offsetX * scale;
+      ctx.shadowOffsetY = effect.offsetY * scale;
       ctx.shadowBlur = effect.blur * scale;
       ctx.shadowColor = effect.color;
       ctx.strokeStyle = effect.color;
@@ -270,7 +297,7 @@
     for (const { line, y } of rows) {
       if (outlineRadius) {
         ctx.lineWidth = 2 * (outlineRadius + boldRadius);
-        ctx.strokeStyle = textStrokeColor(item);
+        ctx.strokeStyle = colorWithOpacity(textStrokeColor(item), textOpacity(item, 'strokeOpacity'));
         ctx.strokeText(line, centerX, y);
       }
       if (boldRadius) {
@@ -335,6 +362,9 @@
   }
 
   function objectPlacement(item) {
+    if (objectDrag?.allCaptions && isNarrationCaption(item)) {
+      return { ...item, x: objectDrag.x, y: objectDrag.y };
+    }
     if (objectDrag?.members?.includes(item)) {
       return { ...item, x: round((item.x ?? 50) + objectDrag.dx), y: round(item.y + objectDrag.dy) };
     }
@@ -521,8 +551,8 @@
       canvas.style.cursor = 'grabbing';
       return;
     }
-    const group = activeText === allCaptions && hit.kind === 'text' && isNarrationCaption(edit.texts[hit.index]);
-    const item = group ? edit.texts[hit.index] : selectPreviewObject(hit.kind, hit.index);
+    const group = !resize && hit.kind === 'text' && isNarrationCaption(edit.texts[hit.index]);
+    const item = selectPreviewObject(hit.kind, hit.index);
     objectDrag = { ...item, item, kind: hit.kind, pointerId: event.pointerId, start, resize, x: item.x ?? 50,
       allCaptions: group };
     canvas.setPointerCapture(event.pointerId);
@@ -540,8 +570,16 @@
     if (members) {
       const xs = members.map(item => item.x ?? 50);
       const ys = members.map(item => item.y);
-      objectDrag.dx = round(Math.max(-Math.min(...xs), Math.min(100 - Math.max(...xs), (point.x - start.x) / 7.2)));
-      objectDrag.dy = round(Math.max(-Math.min(...ys), Math.min(100 - Math.max(...ys), (point.y - start.y) / 12.8)));
+      let dx = round(Math.max(-Math.min(...xs), Math.min(100 - Math.max(...xs), (point.x - start.x) / 7.2)));
+      let dy = round(Math.max(-Math.min(...ys), Math.min(100 - Math.max(...ys), (point.y - start.y) / 12.8)));
+      const snapX = snapToCenter((Math.min(...xs) + Math.max(...xs)) / 2 + dx, 'x');
+      const snapY = snapToCenter((Math.min(...ys) + Math.max(...ys)) / 2 + dy, 'y');
+      if (snapX.snapped) dx = round(dx + 50 - ((Math.min(...xs) + Math.max(...xs)) / 2 + dx));
+      if (snapY.snapped) dy = round(dy + 50 - ((Math.min(...ys) + Math.max(...ys)) / 2 + dy));
+      objectDrag.dx = dx;
+      objectDrag.dy = dy;
+      objectDrag.snapX = snapX.snapped;
+      objectDrag.snapY = snapY.snapped;
       paint();
       return;
     }
@@ -549,6 +587,7 @@
     const x = item.x ?? 50;
     const y = item.y;
     if (resize) {
+      objectDrag.snapX = objectDrag.snapY = false;
       const { dx, dy, anchorX, anchorY, axis, stretch } = resize;
       const factor = 1 + ((point.x - start.x) * dx + (point.y - start.y) * dy) / (dx ** 2 + dy ** 2);
       let ratioX, ratioY;
@@ -576,8 +615,12 @@
       if (axis !== 'y') objectDrag.x = clamp((anchorX + (x * 7.2 - anchorX) * ratioX) / 7.2);
       if (axis !== 'x') objectDrag.y = clamp((anchorY + (y * 12.8 - anchorY) * ratioY) / 12.8);
     } else {
-      objectDrag.x = clamp(x + (point.x - start.x) / 7.2);
-      objectDrag.y = clamp(y + (point.y - start.y) / 12.8);
+      const snappedX = snapToCenter(clamp(x + (point.x - start.x) / 7.2), 'x');
+      const snappedY = snapToCenter(clamp(y + (point.y - start.y) / 12.8), 'y');
+      objectDrag.x = snappedX.value;
+      objectDrag.y = snappedY.value;
+      objectDrag.snapX = snappedX.snapped;
+      objectDrag.snapY = snappedY.snapped;
     }
     paint();
   });
@@ -669,7 +712,11 @@
 
   function updatePlayhead() {
     const head = get('playhead');
+    const previewScrubber = get('preview-scrubber');
     get('time').textContent = `${current.toFixed(2)} / ${total.toFixed(2)}초`;
+    previewScrubber.max = total.toFixed(3);
+    previewScrubber.value = current.toFixed(3);
+    previewScrubber.disabled = !edit || total <= 0;
     head.style.left = (total ? current / total * 100 : 0) + '%';
     head.setAttribute('aria-valuemax', total.toFixed(3));
     head.setAttribute('aria-valuenow', current.toFixed(3));
@@ -707,6 +754,16 @@
       sync(true);
     });
   }
+
+  get('preview-scrubber').addEventListener('input', event => {
+    if (!edit) return;
+    pause();
+    queueScrub(Number(event.currentTarget.value));
+  });
+  get('preview-scrubber').addEventListener('change', event => {
+    if (!edit) return;
+    seek(frameTime(Number(event.currentTarget.value)));
+  });
 
   for (const element of [get('ruler'), get('playhead')]) {
     element.addEventListener('pointerdown', event => {
@@ -1824,7 +1881,17 @@
   function textTargets() {
     if (objectGroup.length) return objectGroup.filter(({ kind }) => kind === 'text').map(({ item }) => item);
     const item = edit.texts[activeText];
-    return activeText === allCaptions ? narrationCaptions() : item ? [item] : [];
+    return item ? [item] : [];
+  }
+
+  function captionStyleSource() {
+    if (objectGroup.length) {
+      const selected = objectGroup.find(({ kind, item }) => kind === 'text' && item === edit.texts[activeText] && isNarrationCaption(item));
+      const firstCaption = objectGroup.find(({ kind, item }) => kind === 'text' && isNarrationCaption(item));
+      return (selected ?? firstCaption)?.item ?? null;
+    }
+    const source = edit.texts[activeText];
+    return source && isNarrationCaption(source) ? source : null;
   }
 
   function textSettings(id, label, fields) {
@@ -1847,8 +1914,7 @@
     const menu = get('text-select');
     const captions = narrationCaptions();
     const options = edit.texts.map((item, index) => new Option(item.label, index));
-    if (captions.length) options.unshift(new Option('전체 자막 (' + captions.length + '개)', allCaptions));
-    else if (activeText === allCaptions) activeText = 0;
+    if (activeText < 0 || activeText >= edit.texts.length) activeText = 0;
     const grouped = objectGroup.length > 0;
     const targets = textTargets();
     if (grouped) {
@@ -1858,10 +1924,8 @@
     }
     menu.replaceChildren(...options);
     menu.value = grouped ? '' : activeText;
-    const batch = !grouped && activeText === allCaptions;
-    get('all-captions').disabled = !captions.length;
-    get('all-captions').setAttribute('aria-pressed', String(batch));
-    get('caption-batch-note').hidden = !batch;
+    const sourceCaption = captionStyleSource();
+    get('all-captions').disabled = !captions.length || !sourceCaption;
     const groupNote = get('object-group-note');
     groupNote.hidden = !grouped;
     if (grouped) {
@@ -1869,7 +1933,7 @@
         '글자를 함께 선택하면 효과를 적용할 수 있어요.';
       groupNote.textContent = '개체 ' + objectGroup.length + '개 선택 · ' + textNote;
     }
-    const item = batch || grouped ? null : targets[0];
+    const item = grouped ? null : targets[0];
     const shared = (key, fallback) => {
       const value = targets[0]?.[key] ?? fallback;
       return targets.every(text => (text[key] ?? fallback) === value) ? value : null;
@@ -1936,15 +2000,12 @@
       change(() => {
         for (const text of targets) {
           text[key] = value;
-          if (batch && key === 'size') delete text.scale;
         }
       }, group);
       paint();
     };
-    const batchGroup = key => batch ? 'caption-batch-' + key : null;
-    const size = batch && targets.some(text => (text.scale ?? 1) !== 1) ? null : shared('size');
-    const sizeField = number(batch ? '전체 자막 크기(px)' : '글자 크기(px)', size, 12, 120, 1,
-      update('size', batchGroup('size')), batch);
+    const size = shared('size');
+    const sizeField = number('글자 크기(px)', size, 12, 120, 1, update('size'));
     const bold = button('B', () => {
       update('bold')(shared('bold', false) !== true);
       showBold();
@@ -1961,14 +2022,15 @@
       const value = read(targets[0]);
       return targets.every(text => read(text) === value) ? value : null;
     }
-    const strokeField = number('획 두께(px)', sharedValue(textStrokeWidth), 0, 24, 1, value => {
+    let refreshOutlineControls = () => {};
+    const strokeField = number('두께(px)', sharedValue(textStrokeWidth), 0, 24, 1, value => {
       change(() => {
         for (const text of targets) {
           text.strokeWidth = value;
           text.strokeEnabled = value > 0;
         }
       }, 'text-stroke-width-' + activeText);
-      outline.refresh();
+      refreshOutlineControls();
       paint();
     }, true);
     const strokeInput = strokeField.querySelector('input');
@@ -1994,9 +2056,37 @@
       refresh();
       return { field: field(label, value), refresh };
     }
-    const strokeColor = styleColor('획 색상', 'strokeColor', textStrokeColor);
-    const shadowColor = styleColor('그림자 색상', 'shadowColor', textShadowColor, () => targets.some(textHasShadow));
-    const glowColor = styleColor('빛 번짐 색상', 'glowColor', textGlowColor, () => targets.some(textHasGlow));
+    const strokeColor = styleColor('색상', 'strokeColor', textStrokeColor, () => targets.some(text => textStrokeWidth(text) > 0));
+    const shadowColor = styleColor('색상', 'shadowColor', textShadowColor, () => targets.some(textHasShadow));
+    const glowColor = styleColor('색상', 'glowColor', textGlowColor, () => targets.some(textHasGlow));
+    const rangeControl = (label, key, enabled, min = 0, max = 100, step = 1, suffix = '%', fallback = 100) => {
+      const input = document.createElement('input');
+      input.type = 'range';
+      Object.assign(input, { min, max, step });
+      const value = document.createElement('output');
+      const wrapper = document.createElement('label');
+      wrapper.className = 'mini-effect-range';
+      wrapper.append(document.createTextNode(label), value, input);
+      const refresh = () => {
+        const current = shared(key, fallback);
+        input.value = current ?? min;
+        input.disabled = !enabled();
+        value.value = current === null ? '혼합' : `${current}${suffix}`;
+        input.setAttribute('aria-label', label);
+      };
+      input.addEventListener('input', () => {
+        const next = Number(input.value);
+        change(() => { for (const text of targets) text[key] = next; }, 'text-' + key + '-' + activeText);
+        value.value = `${next}${suffix}`;
+        paint();
+      });
+      refresh();
+      return { field: wrapper, refresh };
+    };
+    const strokeOpacity = rangeControl('투명도', 'strokeOpacity', () => targets.some(text => textStrokeWidth(text) > 0));
+    const shadowOpacity = rangeControl('투명도', 'shadowOpacity', () => targets.some(textHasShadow));
+    const shadowAngle = rangeControl('방향', 'shadowAngle', () => targets.some(textHasShadow), 0, 359, 1, '°', 90);
+    const glowOpacity = rangeControl('투명도', 'glowOpacity', () => targets.some(textHasGlow));
     function effectButton(label, iconPath, isEnabled, apply, refreshControl) {
       const control = button('', () => {
         const enabled = sharedValue(isEnabled) !== true;
@@ -2029,34 +2119,52 @@
     const outline = effectButton('외곽선', 'M5 19 12 5l7 14M8 14h8', text => textStrokeWidth(text) > 0, (text, enabled) => {
       text.strokeEnabled = enabled;
       if (enabled && text.strokeWidth === 0) text.strokeWidth = 4;
-    }, () => {
+    }, () => refreshOutlineControls());
+    refreshOutlineControls = () => {
+      outline.refresh();
       const stroke = sharedValue(textStrokeWidth);
       strokeInput.value = stroke ?? '';
       strokeInput.defaultValue = strokeInput.value;
       strokeInput.placeholder = stroke === null ? '혼합' : '';
-    });
+      strokeInput.disabled = !targets.some(text => textStrokeWidth(text) > 0);
+      strokeColor.refresh();
+      strokeOpacity.refresh();
+    };
+    refreshOutlineControls();
     const shadow = effectButton('그림자', 'M4 4h11v11H4zM8 18v2h12V8h-2', textHasShadow,
-      (text, enabled) => { text.shadowEnabled = enabled; }, shadowColor.refresh);
+      (text, enabled) => { text.shadowEnabled = enabled; }, () => {
+        shadowColor.refresh(); shadowOpacity.refresh(); shadowAngle.refresh();
+      });
     const glow = effectButton('빛 번짐', 'M12 3l2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5z', textHasGlow,
-      (text, enabled) => { text.glowEnabled = enabled; }, glowColor.refresh);
+      (text, enabled) => { text.glowEnabled = enabled; }, () => { glowColor.refresh(); glowOpacity.refresh(); });
+    const effectCard = (control, fields) => {
+      const card = document.createElement('section');
+      card.className = 'mini-effect-card';
+      const controls = document.createElement('div');
+      controls.className = 'mini-effect-controls';
+      controls.append(...fields);
+      card.append(control.control, controls);
+      return card;
+    };
     const effects = document.createElement('div');
-    effects.className = 'mini-text-effects';
+    effects.className = 'mini-effect-cards';
     effects.setAttribute('role', 'group');
-    effects.setAttribute('aria-label', '스타일 효과');
-    effects.append(outline.control, shadow.control, glow.control);
+    effects.setAttribute('aria-label', '글자 효과');
+    effects.append(
+      effectCard(outline, [strokeColor.field, strokeOpacity.field, strokeField]),
+      effectCard(shadow, [shadowColor.field, shadowOpacity.field, shadowAngle.field]),
+      effectCard(glow, [glowColor.field, glowOpacity.field]),
+    );
     const format = document.createElement('div');
     format.className = 'mini-text-format';
     format.append(dropdown('글꼴', Object.fromEntries(Object.entries(project.fonts).map(([k, v]) => [k, v.label])),
       shared('font'), update('font')), sizeField, bold);
     const effectGroup = document.createElement('div');
     effectGroup.className = 'mini-text-group';
-    effectGroup.append(effects, textSettings('effect-settings', '효과 세부 설정',
-      [strokeField, strokeColor.field, shadowColor.field, glowColor.field]));
+    effectGroup.append(textSettings('effect-settings', '효과 설정', [effects]));
     const placement = [
-      number(batch ? '전체 자막 가로 위치(%)' : '가로 위치(%)', shared('x', 50), 0, 100, 0.001,
-        update('x', batchGroup('x')), batch),
-      number(batch ? '전체 자막 세로 위치(%)' : '세로 위치(%)', shared('y'), 0, 100, 0.001,
-        update('y', batchGroup('y')), batch),
+      number('가로 위치(%)', shared('x', 50), 0, 100, 0.001, update('x')),
+      number('세로 위치(%)', shared('y'), 0, 100, 0.001, update('y')),
     ];
     const timed = item && !item.persistent;
     if (timed) {
@@ -2279,7 +2387,7 @@
       const align = control.dataset.align;
       const x = ({ left: 30, center: 360, right: 690 })[align] / 7.2;
       change(() => { for (const text of targets) Object.assign(text, { align, x: round(x) }); });
-      const individual = !objectGroup.length && activeText !== allCaptions;
+      const individual = !objectGroup.length;
       if (individual) previewKind = 'text';
       renderTextControls();
       if (individual && !item.persistent && item.start < total && (current < item.start || current >= item.end)) {
@@ -2294,16 +2402,10 @@
     if (grouped) lastGroup = null;
     objectGroup = [];
     activeText = index;
-    previewKind = index === allCaptions ? null : 'text';
+    previewKind = 'text';
     const item = edit.texts[index];
     if (item && !item.persistent) { selectClip('caption', index, item.start); return; }
     let time = current;
-    if (index === allCaptions) {
-      const captions = narrationCaptions().filter(text => text.start < total && text.text.trim());
-      if (captions.length && !captions.some(text => text.start <= time && time < text.end)) {
-        time = Math.min(...captions.map(text => text.start));
-      }
-    }
     if (selected.track === 'caption' || grouped) {
       selected = { track: 'video', index: 0 };
       refreshClips(time);
@@ -2316,7 +2418,31 @@
   }
 
   get('text-select').addEventListener('change', event => selectTextForEditing(Number(event.target.value)));
-  get('all-captions').addEventListener('click', () => selectTextForEditing(allCaptions));
+  let captionStyleAppliedTimer;
+  get('all-captions').addEventListener('click', () => {
+    const source = captionStyleSource();
+    const captions = narrationCaptions();
+    if (!source || !captions.length) {
+      showStatus('먼저 기준이 될 자막을 선택해 주세요.');
+      return;
+    }
+    const styleKeys = ['font', 'size', 'scale', 'bold', 'color', 'align', 'style', 'effectColor',
+      'strokeEnabled', 'strokeColor', 'strokeWidth', 'strokeOpacity', 'shadowEnabled', 'shadowColor',
+      'shadowOpacity', 'shadowAngle', 'glowEnabled', 'glowColor', 'glowOpacity', 'x', 'y'];
+    change(() => captions.forEach(caption => {
+      for (const key of styleKeys) {
+        if (Object.prototype.hasOwnProperty.call(source, key)) caption[key] = source[key];
+        else delete caption[key];
+      }
+    }));
+    renderTextControls();
+    paint();
+    const button = get('all-captions');
+    button.textContent = '적용 완료';
+    clearTimeout(captionStyleAppliedTimer);
+    captionStyleAppliedTimer = setTimeout(() => { button.textContent = '전체 적용'; }, 1800);
+    showStatus('기준 자막의 스타일을 ' + captions.length + '개 자막에 적용했어요. 실행 취소로 되돌릴 수 있어요.');
+  });
   get('add-text').addEventListener('click', () => {
     if (edit.texts.length >= 60) { showStatus('텍스트는 최대 60개까지 추가할 수 있어요.'); return; }
     const start = round(Math.max(0, Math.min(current, total - 0.1)));
@@ -2351,8 +2477,8 @@
         if (serial !== generation || !edit) return;
         if (exporting) {
           const filename = result.url.split('/').at(-1);
-          get('export-result').textContent = '저장 위치  편집결과/' + filename;
-          showStatus('MP4를 저장했어요.');
+          get('export-result').textContent = '저장 위치  다운로드/' + filename;
+          showStatus('MP4를 다운로드 폴더에 저장했어요.');
           window.snsPublish?.refresh(project.key);
           const badge = document.getElementById('stage-mini');
           badge.textContent = '완료';
@@ -2367,49 +2493,18 @@
     });
   }
 
-  const folderDialog = get('folder-dialog');
-  const folderStatus = get('folder-status');
-  const fileList = get('folder-list');
-  let folderRequest = 0;
-
   get('open-folder').addEventListener('click', async () => {
-    const request = ++folderRequest;
-    fileList.replaceChildren();
-    fileList.hidden = true;
-    folderStatus.textContent = '편집결과를 불러오는 중이에요.';
-    folderDialog.showModal();
-    try {
-      const response = await fetch('/mini/export-folder');
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.message || '편집결과를 불러오지 못했어요.');
-      if (!folderDialog.open || request !== folderRequest) return;
-      for (const name of result.files) {
-        const item = document.createElement('li');
-        const link = document.createElement('a');
-        link.href = '/mini/export/' + encodeURIComponent(name);
-        link.textContent = name;
-        item.append(link);
-        fileList.append(item);
-      }
-      fileList.hidden = result.files.length === 0;
-      folderStatus.textContent = result.files.length ? '' : '아직 내보낸 MP4가 없어요.';
-    } catch (error) {
-      if (folderDialog.open && request === folderRequest) folderStatus.textContent = error.message;
-    }
-  });
-
-  get('open-explorer').addEventListener('click', async () => {
-    const button = get('open-explorer');
+    const button = get('open-folder');
     button.disabled = true;
     try {
       const response = await fetch('/mini/open-export-folder', {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}',
       });
       const result = await response.json();
-      if (!response.ok) throw new Error(result.message || '편집결과 폴더를 열지 못했어요.');
-      if (folderDialog.open) folderStatus.textContent = '탐색기에서 편집결과 폴더를 열었어요.';
+      if (!response.ok) throw new Error(result.message || '다운로드 폴더를 열지 못했어요.');
+      showStatus('다운로드 폴더를 탐색기에서 열었어요.');
     } catch (error) {
-      if (folderDialog.open) folderStatus.textContent = error.message || '편집결과 폴더를 열지 못했어요.';
+      showStatus(error.message || '다운로드 폴더를 열지 못했어요.');
     } finally {
       button.disabled = false;
     }

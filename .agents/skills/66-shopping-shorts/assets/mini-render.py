@@ -1,4 +1,5 @@
 import json
+import math
 import re
 import subprocess
 import sys
@@ -7,6 +8,13 @@ from itertools import groupby
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
+
+
+def color_with_opacity(value, opacity):
+    if not re.fullmatch(r"#[A-Fa-f0-9]{6}", value):
+        raise ValueError("Invalid text effect color")
+    rgb = tuple(int(value[index:index + 2], 16) for index in (1, 3, 5))
+    return (*rgb, round(255 * max(0, min(100, opacity)) / 100))
 
 
 def object_scale(item, axis="scale"):
@@ -67,21 +75,25 @@ def draw_text(item, font_file, destination):
     stroke_width = item.get("strokeWidth", 4) if item.get("strokeEnabled", style in ("outline", "glow")) else 0
     outline = max(1, int(stroke_width * scale / 2 + .5)) if stroke_width > 0 else 0
     bold_radius = max(1, int(font.size * .04 + .5)) if item.get("bold") else 0
-    for name, color, offset, blur in (("glow", "#ffc027", 0, 8), ("shadow", "#000000", 3, 5)):
+    angle = math.radians(float(item.get("shadowAngle", 90)) % 360)
+    shadow_x, shadow_y = math.cos(angle) * 3 * scale, math.sin(angle) * 3 * scale
+    effects = (("glow", "#ffc027", 0, 0, 8),
+               ("shadow", "#000000", shadow_x, shadow_y, 5))
+    for name, color, offset_x, offset_y, blur in effects:
         if not item.get(name + "Enabled", style == name):
             continue
         legacy_color = item.get("effectColor", color) if style == name else color
-        effect_color = item.get(name + "Color", legacy_color)
+        effect_color = color_with_opacity(item.get(name + "Color", legacy_color), item.get(name + "Opacity", 100))
         shadow = Image.new("RGBA", canvas.size)
         shadow_draw = ImageDraw.Draw(shadow)
         for (x, y), line in zip(positions, lines):
-            shadow_draw.text((x, y + offset * scale), line, anchor=anchor, font=font,
+            shadow_draw.text((x + offset_x, y + offset_y), line, anchor=anchor, font=font,
                              fill=effect_color, stroke_width=int(5 * scale + .5) + bold_radius)
         canvas.alpha_composite(shadow.filter(ImageFilter.GaussianBlur(blur * scale)))
     for position, line in zip(positions, lines):
         if outline:
             draw.text(position, line, anchor=anchor, font=font, fill=item["color"], stroke_width=outline + bold_radius,
-                      stroke_fill=item.get("strokeColor", "#38230c"))
+                      stroke_fill=color_with_opacity(item.get("strokeColor", "#38230c"), item.get("strokeOpacity", 100)))
         if bold_radius or not outline:
             draw.text(position, line, anchor=anchor, font=font, fill=item["color"], stroke_width=bold_radius,
                       stroke_fill=item["color"])

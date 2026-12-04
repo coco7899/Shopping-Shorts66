@@ -145,7 +145,7 @@ async function serveFile(request, response, file, type) {
 
 function miniEditor(workspace, directory) {
   const stateFile = path.join(directory, 'mini-edit.json');
-  const exportFolder = path.join(directory, '편집결과');
+  const exportFolder = path.join(os.homedir(), 'Downloads');
   const exportRecord = path.join(directory, 'sns-export.json');
   const uploadFolder = path.join(directory, 'sns-uploads');
   const effectFolder = path.join(workspace, '효과음');
@@ -414,7 +414,7 @@ function miniEditor(workspace, directory) {
         return await serveFile(request, response, path.join(__dirname, 'sns-publish.js'), 'text/javascript; charset=utf-8');
       }
       const sns = url === '/mini/sns' || url.startsWith('/mini/sns/');
-      const folder = url === '/mini/export-folder' || url === '/mini/open-export-folder';
+      const folder = url === '/mini/open-export-folder';
       if ((sns || folder) && (request.headers.host !== new URL(origin).host || request.headers['sec-fetch-site'] === 'cross-site')) {
         response.writeHead(403).end(); return;
       }
@@ -500,24 +500,10 @@ function miniEditor(workspace, directory) {
           captionNeedsReview: video.captionNeedsReview === true, uploaded: video.uploaded === true }));
         return;
       }
-      if (request.method === 'GET' && url === '/mini/export-folder') {
-        const directoryPath = await fs.realpath(exportFolder).catch(error => {
-          if (error.code !== 'ENOENT') throw error;
-          return null;
-        });
-        if (directoryPath && !within(directory, directoryPath)) throw new Error('편집결과 폴더 경로를 확인해 주세요.');
-        const entries = directoryPath ? await fs.readdir(directoryPath, { withFileTypes: true }) : [];
-        const files = entries.filter(entry => entry.isFile() && /^[0-9]+\.mp4$/.test(entry.name))
-          .map(entry => entry.name).sort((a, b) => b.localeCompare(a, undefined, { numeric: true }));
-        response.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-        response.end(JSON.stringify({ files }));
-        return;
-      }
       const data = await load();
       if (request.method === 'POST' && url === '/mini/open-export-folder') {
         await fs.mkdir(exportFolder, { recursive: true });
         const folder = await fs.realpath(exportFolder);
-        if (!within(directory, folder)) throw new Error('편집결과 폴더 경로를 확인해 주세요.');
         if (process.platform !== 'win32') throw new Error('폴더 열기는 Windows 편집기에서 사용할 수 있어요.');
         await new Promise((resolve, reject) => {
           const explorer = spawn('explorer.exe', [folder], { detached: true, stdio: 'ignore' });
