@@ -12,7 +12,7 @@ from pathlib import Path
 VOICES = {
     "인준": ("ko-KR-InJoonNeural", "+5%", "+1Hz"),
     "현수 경쾌한 톤": ("ko-KR-HyunsuMultilingualNeural", "+7%", "+1Hz"),
-    "에이바": ("en-US-AvaMultilingualNeural", "+6%", "+1Hz"),
+    "에이바": ("en-US-AvaMultilingualNeural", "-3%", "-2Hz"),
     "엠마": ("en-US-EmmaMultilingualNeural", "+5%", "+0Hz"),
     "비비엔": ("fr-FR-VivienneMultilingualNeural", "+5%", "+1Hz"),
     "현수 기본 톤": ("ko-KR-HyunsuMultilingualNeural", "+3%", "+0Hz"),

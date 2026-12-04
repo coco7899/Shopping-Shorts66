@@ -3,6 +3,7 @@
 !/효과음/목록.json
 !/효과음/sfx-[0-9][0-9].mp3
 /.venv/
+/.venv312/
 /.shopping-shorts-ocr/
 /fonts/
 **/.sns-connection.json*

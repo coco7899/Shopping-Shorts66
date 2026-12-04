@@ -111,7 +111,8 @@ function updateWorkflow(directory, event, draftFile, productLink, ...additionalS
       (status.design !== 'done' || status.materials !== 'done')) {
     throw new Error('목소리·디자인 결정과 영상·상품 확인이 필요합니다.');
   }
-  if (event === 'draft-approved' && (status.draft !== 'active' || !workflow.draftReady || !workflow.draft)) {
+  const canApproveDraft = status.draft === 'active' || status.production === 'done';
+  if (event === 'draft-approved' && (!canApproveDraft || !workflow.draftReady || !workflow.draft)) {
     throw new Error('사용자에게 표시한 검수 중 대본이 필요합니다.');
   }
   if (event === 'production-start' && status.draft !== 'done') throw new Error('최신 대본 승인이 필요합니다.');

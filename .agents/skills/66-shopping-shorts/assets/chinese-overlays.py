@@ -19,7 +19,8 @@ def chinese_text(text, confidence):
 class ChineseOverlayCleaner:
     def __init__(self, dependencies=None):
         if dependencies:
-            sys.path.insert(0, dependencies)
+            # Prefer packages installed for the running Python over the legacy OCR folder.
+            sys.path.append(dependencies)
         try:
             import cv2
             import numpy

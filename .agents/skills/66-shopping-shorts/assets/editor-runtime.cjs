@@ -24,7 +24,10 @@ function editorRuntime(workspace) {
   const legacyTools = hasExistingLayout ? path.join(skillParent, '쿠팡쇼츠_7098082372', '_work') : null;
   const legacyPython = hasExistingLayout ? path.resolve(workspace,
     '../../.cache/codex-runtimes/codex-primary-runtime/dependencies/python/python.exe') : null;
-  const projectPython = path.join(workspace, '.venv', 'Scripts', 'python.exe');
+  const projectPython = [
+    path.join(workspace, '.venv312', 'Scripts', 'python.exe'),
+    path.join(workspace, '.venv', 'Scripts', 'python.exe'),
+  ].find(file => fs.existsSync(file));
   const projectFfmpeg = path.join(workspace, '.venv', 'ffmpeg', 'bin', 'ffmpeg.exe');
   const available = (...files) => files.find(file => file && fs.existsSync(file));
   const fonts = path.join(workspace, 'fonts');

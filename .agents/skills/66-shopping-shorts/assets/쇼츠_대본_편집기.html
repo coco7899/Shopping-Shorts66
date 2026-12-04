@@ -998,6 +998,7 @@
   const keywordsButton = get('show-search-keywords');
   const keywordsPanel = get('rednote-keywords');
   let keywordsExpanded = null;
+  let searchCompletionSeen = false;
   const sourceFeedback = get('source-feedback');
   const resetButton = get('reset-work');
   let draft;
@@ -1117,8 +1118,17 @@
     get('rednote-link').hidden = workflow.sourceMode !== 'rednote' || workflow.stages?.login !== 'active';
     const canShowKeywords = workflow.sourceMode === 'rednote';
     keywordsButton.disabled = !canShowKeywords;
-    if (canShowKeywords) keywordsExpanded ??= true;
-    else keywordsExpanded = null;
+    if (canShowKeywords) {
+      if (workflow.stages?.search === 'done' && !searchCompletionSeen) {
+        keywordsExpanded = false;
+        searchCompletionSeen = true;
+      } else {
+        keywordsExpanded ??= true;
+      }
+    } else {
+      keywordsExpanded = null;
+      searchCompletionSeen = false;
+    }
     keywordsButton.textContent = canShowKeywords ?
       `2. 샤오홍슈 로그인 · 키워드 ${keywordsExpanded ? '접기' : '펼치기'}` : '2. 샤오홍슈 로그인';
     keywordsButton.setAttribute('aria-expanded', String(canShowKeywords && keywordsExpanded));
@@ -1142,8 +1152,9 @@
     if (workflow.draft) showDraft(workflow.draft);
     const produced = workflow.stages?.production === 'done';
     const producing = workflow.stages?.production === 'active';
+    const canApprove = workflow.stages?.draft === 'active' || produced;
     for (const field of form.elements) field.disabled = producing || submitting;
-    get('produce').disabled = submitting || !workflow.draftReady || workflow.stages?.draft !== 'active' ||
+    get('produce').disabled = producing || submitting || !workflow.draftReady || !canApprove ||
       workflow.draft?.revision !== draft?.revision || location.protocol === 'file:';
     get('produce').textContent = producing || submitting ? '영상 제작 중…' : '위 대본으로 진행';
     if (produced && !previouslyProduced) toggleScript(false);

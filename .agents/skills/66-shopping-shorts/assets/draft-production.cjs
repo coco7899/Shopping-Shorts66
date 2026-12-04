@@ -90,7 +90,8 @@ async function latestDesign(workspace, directory) {
 
 function approvedDraft(workflow, body, plan) {
   const draft = workflow.draft;
-  if (!workflow.draftReady || workflow.stages.draft !== 'active' || draft.revision !== body.revision) {
+  const canApprove = workflow.stages.draft === 'active' || workflow.stages.production === 'done';
+  if (!workflow.draftReady || !canApprove || !draft || draft.revision !== body.revision) {
     throw new Error('최신 대본을 열고 다시 시도해 주세요.');
   }
   const keys = ['banner', 'title', 'cta'];
@@ -235,9 +236,21 @@ async function produce(workspace, directory, plan, draft, rows, revision, load) 
     ...rows.flatMap((row, index) => captionItems(row.line, row.start, row.end).map(item => ({
       ...narrationCaptions[index], text: item.text, start: item.start, end: item.end,
     })))];
+  const effectFolder = path.join(workspace, '효과음');
+  const defaultEffectId = 'sfx-02';
+  if (!(data.edit.effects ?? []).length) {
+    const effect = await fs.stat(path.join(effectFolder, defaultEffectId + '.mp3')).catch(error => {
+      if (error.code !== 'ENOENT') throw error;
+      return null;
+    });
+    if (effect?.isFile()) {
+      data.edit.effects = [{ id: defaultEffectId, at: Math.min(duration - 0.3, rows[0].start + 0.5), gain: 0.18 }];
+    }
+  }
   validate(data.edit, data.project);
   const runtime = editorRuntime(workspace);
   const files = Object.fromEntries([...data.assets].map(([id, source]) => [id, source.file]));
+  for (const { id } of data.edit.effects ?? []) files[id] = path.join(effectFolder, id + '.mp3');
   for (const sticker of design.stickers ?? []) {
     if (!sticker.file) continue;
     const image = path.join(directory, 'mini-images', sticker.imageId + '.png');
